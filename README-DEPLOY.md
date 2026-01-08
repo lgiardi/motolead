@@ -42,6 +42,43 @@ graph LR
 
 3. Clicca su **"Create"**
 
+### 1.2.1 Configura il Webhook GitHub per Deploy Automatico (IMPORTANTE!)
+
+⚠️ **Per rendere il deploy completamente automatico**, devi configurare un webhook GitHub che notifica Plesk quando fai un push:
+
+**Passo 1: Ottieni l'URL del Webhook da Plesk**
+1. Su Plesk, vai su **Git** > **prontomoto_plesk**
+2. Cerca la sezione **"Webhook URL"** o **"Deployment URL"**
+3. Copia l'URL (dovrebbe essere qualcosa come: `https://prontomoto.it/webhook/git` o simile)
+4. Se non vedi l'URL, potrebbe essere necessario abilitare i webhook nelle impostazioni di Plesk
+
+**Passo 2: Configura il Webhook su GitHub**
+1. Vai su **https://github.com/lgiardi/prontomoto_plesk**
+2. Clicca su **"Settings"** (Impostazioni del repository)
+3. Nel menu a sinistra, clicca su **"Webhooks"**
+4. Clicca su **"Add webhook"**
+5. Compila il form:
+   - **Payload URL**: Incolla l'URL del webhook che hai copiato da Plesk
+   - **Content type**: Seleziona `application/json`
+   - **Which events would you like to trigger this webhook?**: Seleziona **"Just the push event"**
+   - ✅ **Active**: Spunta questa casella
+6. Clicca su **"Add webhook"**
+
+**Passo 3: Verifica il Webhook**
+1. Dopo aver creato il webhook, GitHub invierà un test
+2. Su Plesk, verifica che il webhook sia stato ricevuto
+3. Fai un test push per verificare che funzioni:
+   ```bash
+   git commit --allow-empty -m "Test webhook"
+   git push
+   ```
+4. Su Plesk, verifica che il pull e il deploy siano partiti automaticamente
+
+**Nota**: Se Plesk non supporta webhook nativi, puoi usare un servizio esterno come:
+- **Plesk Git Extension** (se disponibile)
+- **GitHub Actions** con deploy via SSH
+- **Cron job** che controlla periodicamente i nuovi commit
+
 ### 1.3 Configura le Credenziali GitHub
 
 ⚠️ **IMPORTANTE**: Se ricevi errori di autenticazione, devi configurare le credenziali:
