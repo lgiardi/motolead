@@ -35,7 +35,7 @@ export default defineNuxtConfig({
       legalComments: 'none' // Rimuovi commenti legali
     },
     build: {
-      minify: 'esbuild', // Usa esbuild per minificazione più veloce
+      minify: false, // Disabilita minificazione per evitare errori
       rollupOptions: {
         external: (id) => {
           // Escludi app.js e qualsiasi file che contiene app.js
@@ -78,8 +78,8 @@ export default defineNuxtConfig({
   // Ottimizzazioni per il server
   nitro: {
     compressPublicAssets: false, // Disabilita compressione in dev
-    minify: 'terser', // Usa terser invece di esbuild per evitare conflitti
-    sourceMap: false, // Disabilita source map in dev per velocità
+    minify: false, // Disabilita minificazione per evitare errori di build
+    sourceMap: true, // Abilita source map per debug
     // Ottimizzazioni aggiuntive per velocità
     experimental: {
       watcher: false // Disabilita file watcher di Nitro (usa quello di Vite)
