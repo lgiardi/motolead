@@ -42,11 +42,38 @@ graph LR
 
 3. Clicca su **"Create"**
 
-### 1.3 Configura le Credenziali (se necessario)
+### 1.3 Configura le Credenziali GitHub
 
-Se il repository è privato:
-- Vai su **Settings** del repository
-- Aggiungi le credenziali GitHub (Personal Access Token)
+⚠️ **IMPORTANTE**: Se ricevi errori di autenticazione, devi configurare le credenziali:
+
+**Opzione A: Personal Access Token (Consigliato) - GUIDA DETTAGLIATA**
+
+**Passo 1: Crea il Token su GitHub**
+1. Vai su **https://github.com** e fai login
+2. Clicca sulla tua **foto profilo** (in alto a destra)
+3. Clicca su **"Settings"** (Impostazioni)
+4. Nel menu a sinistra, scorri in basso e clicca su **"Developer settings"** (Impostazioni sviluppatore)
+5. Nel menu a sinistra, clicca su **"Personal access tokens"** (Token di accesso personale)
+6. Clicca su **"Tokens (classic)"** (Token classici)
+7. Clicca sul pulsante verde **"Generate new token"** → **"Generate new token (classic)"**
+8. Compila il form:
+   - **Note**: scrivi qualcosa come "Plesk Deploy ProntoMoto"
+   - **Expiration**: scegli una durata (es: "90 days" o "No expiration")
+   - **Scopes**: spunta la casella **"repo"** (questo include tutti i permessi per i repository)
+     - Se il repository è pubblico, puoi usare solo **"public_repo"**
+9. Scorri in basso e clicca su **"Generate token"** (Genera token)
+10. ⚠️ **COPIA SUBITO IL TOKEN** - lo vedrai solo questa volta! Assomiglia a: `ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+
+**Passo 2: Configura il Token su Plesk**
+1. Su Plesk, vai su **Git** > **Settings** del repository (o quando crei il repository)
+2. Inserisci:
+   - **Username**: il tuo username GitHub (es: `lgiardi`)
+   - **Password**: incolla il Personal Access Token che hai appena copiato (NON la password GitHub!)
+3. Salva le impostazioni
+
+**Opzione B: Usa SSH invece di HTTPS** (Più complesso)
+1. Su Plesk, cambia l'URL del repository da `https://github.com/...` a `git@github.com:lgiardi/prontomoto_plesk.git`
+2. Configura le chiavi SSH su Plesk (richiede configurazione avanzata)
 
 ## 📝 Step 2: Configurare Node.js su Plesk
 
