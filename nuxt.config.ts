@@ -38,18 +38,11 @@ export default defineNuxtConfig({
       minify: 'esbuild', // Usa esbuild per minificazione più veloce
       rollupOptions: {
         external: (id) => {
-          // Escludi app.js e qualsiasi file che inizia con ./app.js o contiene app.js
-          if (id.includes('app.js') || id === 'app.js' || id.endsWith('/app.js') || id.includes('/app.js')) {
+          // Escludi app.js e qualsiasi file che contiene app.js
+          if (id && (id.includes('app.js') || id === 'app.js' || id.endsWith('/app.js'))) {
             return true
           }
           return false
-        },
-        // Escludi app.js dall'input
-        input: (id) => {
-          if (id && id.includes('app.js')) {
-            return false
-          }
-          return true
         },
         output: {
           manualChunks: undefined // Disabilita code splitting per dev (più veloce)
