@@ -78,7 +78,7 @@ export default defineNuxtConfig({
   // Ottimizzazioni per il server
   nitro: {
     compressPublicAssets: false, // Disabilita compressione in dev
-    minify: false, // Disabilita minificazione in dev
+    minify: 'terser', // Usa terser invece di esbuild per evitare conflitti
     sourceMap: false, // Disabilita source map in dev per velocità
     // Ottimizzazioni aggiuntive per velocità
     experimental: {
