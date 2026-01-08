@@ -1,6 +1,6 @@
-# 🚀 Guida Deploy Automatico su Plesk con Git
+# 🚀 Guida Deploy Automatico Istantaneo su Plesk con Git
 
-Questa guida ti accompagnerà passo-passo nella configurazione del deploy automatico su Plesk. Ogni volta che farai un `push` su GitHub, Plesk eseguirà automaticamente il deploy dell'applicazione.
+Questa guida ti accompagnerà passo-passo nella configurazione del deploy automatico **istantaneo** su Plesk. Ogni volta che farai un `push` su GitHub, il deploy partirà **immediatamente** senza dover fare pull manuale, build manuale o copiare app.js manualmente.
 
 ## 📋 Prerequisiti
 
@@ -42,7 +42,68 @@ graph LR
 
 3. Clicca su **"Create"**
 
-### 1.2.1 Configura il Webhook GitHub per Deploy Automatico (IMPORTANTE!)
+### 1.2.1 Configura GitHub Actions per Deploy Istantaneo (CONSIGLIATO!)
+
+⚠️ **Per rendere il deploy completamente automatico e istantaneo**, la soluzione migliore è usare **GitHub Actions** che si connette via SSH a Plesk e esegue il deploy automaticamente.
+
+**Vantaggi di GitHub Actions:**
+- ✅ Deploy istantaneo (si attiva immediatamente su push)
+- ✅ Log tracciabili su GitHub
+- ✅ Controllo completo su ogni step
+- ✅ Funziona sempre (non dipende da supporto Plesk)
+
+**Passo 1: Genera SSH Key per GitHub Actions**
+
+1. Sul tuo computer locale, genera una nuova SSH key:
+   ```bash
+   ssh-keygen -t ed25519 -C "github-actions-deploy" -f ~/.ssh/github_actions_deploy
+   ```
+2. **NON** aggiungere una passphrase (lascia vuoto quando chiede)
+3. Copia la chiave pubblica:
+   ```bash
+   cat ~/.ssh/github_actions_deploy.pub
+   ```
+
+**Passo 2: Configura SSH Key su Plesk**
+
+1. Accedi via SSH al server Plesk:
+   ```bash
+   ssh root@82.165.134.103
+   ```
+2. Aggiungi la chiave pubblica al file `~/.ssh/authorized_keys`:
+   ```bash
+   echo "TUA_CHIAVE_PUBBLICA_QUI" >> ~/.ssh/authorized_keys
+   chmod 600 ~/.ssh/authorized_keys
+   chmod 700 ~/.ssh
+   ```
+3. Testa la connessione:
+   ```bash
+   ssh -i ~/.ssh/github_actions_deploy root@82.165.134.103
+   ```
+
+**Passo 3: Configura Secrets su GitHub**
+
+1. Vai su **https://github.com/lgiardi/prontomoto_plesk**
+2. Clicca su **Settings** > **Secrets and variables** > **Actions**
+3. Clicca su **New repository secret** e aggiungi:
+   - `PLESK_HOST`: `82.165.134.103`
+   - `PLESK_USER`: `root`
+   - `PLESK_SSH_KEY`: Incolla il contenuto del file `~/.ssh/github_actions_deploy` (la chiave **privata**)
+   - `PLESK_SSH_PORT`: `22` (o la porta SSH del tuo server)
+
+**Passo 4: Verifica che il Workflow Funzioni**
+
+1. Fai un push di test:
+   ```bash
+   git commit --allow-empty -m "Test deploy automatico"
+   git push
+   ```
+2. Vai su **GitHub** > **Actions** e verifica che il workflow sia partito
+3. Controlla i log per vedere se il deploy è andato a buon fine
+
+### 1.2.2 Configura il Webhook GitHub per Deploy Automatico (Alternativa)
+
+⚠️ **Alternativa**: Se preferisci usare webhook invece di GitHub Actions:
 
 ⚠️ **Per rendere il deploy completamente automatico**, devi configurare un webhook GitHub che notifica Plesk quando fai un push:
 
@@ -74,10 +135,7 @@ graph LR
    ```
 4. Su Plesk, verifica che il pull e il deploy siano partiti automaticamente
 
-**Nota**: Se Plesk non supporta webhook nativi, puoi usare un servizio esterno come:
-- **Plesk Git Extension** (se disponibile)
-- **GitHub Actions** con deploy via SSH
-- **Cron job** che controlla periodicamente i nuovi commit
+**Nota**: Se Plesk non supporta webhook nativi, usa **GitHub Actions** (vedi sezione 1.2.1 sopra) che è la soluzione più affidabile e istantanea.
 
 ### 1.3 Configura le Credenziali GitHub
 
@@ -272,9 +330,25 @@ git push origin main
 ### Problema: Deploy non si attiva automaticamente
 
 **Soluzione**:
-1. Verifica che il **Deployment mode** sia impostato su **"Automatic"**
-2. Controlla che lo script `.plesk-deploy.sh` sia eseguibile
-3. Verifica i log di Git su Plesk
+1. Se usi GitHub Actions:
+   - Verifica che i Secrets siano configurati correttamente su GitHub
+   - Controlla i log su GitHub > Actions
+   - Verifica che la SSH key sia configurata correttamente su Plesk
+2. Se usi webhook:
+   - Verifica che il webhook sia configurato su GitHub
+   - Controlla che Plesk supporti webhook nativi
+3. Se usi polling automatico:
+   - Verifica che il **Deployment mode** sia impostato su **"Automatic"**
+   - Controlla che lo script `.plesk-deploy.sh` sia eseguibile
+   - Verifica i log di Git su Plesk
+
+### Problema: app.js non viene copiato automaticamente
+
+**Soluzione**:
+1. Verifica che `deploy/app.js` esista nel repository
+2. Controlla i log dello script `.plesk-deploy.sh` per vedere se ci sono errori
+3. Verifica i permessi: `chmod +x .plesk-deploy.sh`
+4. Se usi GitHub Actions, controlla i log su GitHub > Actions
 
 ## 📚 Struttura File Importanti
 

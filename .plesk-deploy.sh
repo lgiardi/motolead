@@ -3,7 +3,12 @@
 # Script di deploy automatico per Plesk
 set -e
 
+# Abilita logging dettagliato
+set -x
+
 echo "🚀 Deploy ProntoMoto..."
+echo "📅 Data: $(date)"
+echo "📂 Directory corrente: $(pwd)"
 
 # PATH Node.js
 export PATH="/opt/plesk/node/22/bin:/opt/plesk/node/24/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
@@ -67,19 +72,38 @@ fi
 
 # Copia app.js DOPO il build
 echo "📄 Verifica deploy/app.js..."
-if [ -f "deploy/app.js" ]; then
-    echo "✅ deploy/app.js trovato, copio in root..."
-    cp deploy/app.js app.js
-    if [ -f "app.js" ]; then
-        echo "✅ app.js copiato con successo!"
-        echo "✅ Deploy completato!"
-    else
-        echo "❌ Errore: app.js non è stato copiato correttamente"
-        exit 1
-    fi
-else
+if [ ! -f "deploy/app.js" ]; then
     echo "❌ ERRORE: deploy/app.js non trovato!"
     echo "📂 Contenuto directory deploy:"
     ls -la deploy/ || echo "Directory deploy non esiste"
     exit 1
 fi
+
+echo "✅ deploy/app.js trovato, copio in root..."
+# Usa cp con -f per forzare la copia anche se esiste già
+cp -f deploy/app.js app.js
+
+# Verifica che app.js sia stato copiato correttamente
+if [ ! -f "app.js" ]; then
+    echo "❌ ERRORE: app.js non è stato copiato correttamente"
+    exit 1
+fi
+
+# Verifica che app.js non sia vuoto
+if [ ! -s "app.js" ]; then
+    echo "❌ ERRORE: app.js è vuoto!"
+    exit 1
+fi
+
+# Verifica permessi (deve essere eseguibile)
+chmod +x app.js || true
+
+echo "✅ app.js copiato con successo!"
+echo "📊 Dettagli app.js:"
+ls -lh app.js
+
+# Verifica contenuto app.js (prime righe)
+echo "📄 Contenuto app.js (prime 5 righe):"
+head -5 app.js
+
+echo "✅ Deploy completato con successo!"

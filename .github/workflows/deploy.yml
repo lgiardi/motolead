@@ -1,0 +1,54 @@
+name: Deploy to Plesk
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch: # Permette di triggerare manualmente
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Deploy to Plesk via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.PLESK_HOST }}
+          username: ${{ secrets.PLESK_USER }}
+          key: ${{ secrets.PLESK_SSH_KEY }}
+          port: ${{ secrets.PLESK_SSH_PORT || 22 }}
+          script: |
+            cd /var/www/vhosts/prontomoto.it/httpdocs
+            echo "📂 Directory corrente: $(pwd)"
+            echo "🔄 Eseguo git pull..."
+            git pull origin main || git pull origin master
+            echo "🚀 Eseguo script di deploy..."
+            bash .plesk-deploy.sh
+            echo "✅ Deploy completato!"
+      
+      - name: Verify deployment
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.PLESK_HOST }}
+          username: ${{ secrets.PLESK_USER }}
+          key: ${{ secrets.PLESK_SSH_KEY }}
+          port: ${{ secrets.PLESK_SSH_PORT || 22 }}
+          script: |
+            cd /var/www/vhosts/prontomoto.it/httpdocs
+            if [ -f "app.js" ]; then
+              echo "✅ app.js trovato!"
+              ls -lh app.js
+            else
+              echo "❌ ERRORE: app.js non trovato dopo il deploy!"
+              exit 1
+            fi
+            if [ -f ".output/server/index.mjs" ]; then
+              echo "✅ Build completato correttamente!"
+            else
+              echo "❌ ERRORE: Build non completato!"
+              exit 1
+            fi
