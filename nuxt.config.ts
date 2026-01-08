@@ -42,6 +42,10 @@ export default defineNuxtConfig({
           if (id && (id.includes('app.js') || id === 'app.js' || id.endsWith('/app.js'))) {
             return true
           }
+          // Escludi anche .output durante il build (non esiste ancora)
+          if (id && (id.includes('.output') || id.includes('/.output/'))) {
+            return true
+          }
           return false
         },
         output: {
