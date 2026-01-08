@@ -73,7 +73,8 @@ export default defineNuxtConfig({
           '**/docs/**',
           '**/migrations/**',
           '**/data/imports/**',
-          '**/app.js' // Escludi app.js dal watching (è solo per Plesk)
+          '**/app.js', // Escludi app.js dal watching (è solo per Plesk)
+          '**/.output/**' // Escludi .output dal watching
         ],
         // Usa polling solo se necessario (più lento ma più affidabile)
         usePolling: false
@@ -106,7 +107,8 @@ export default defineNuxtConfig({
       '**/docs/**',
       '**/migrations/**',
       '**/data/imports/**',
-      '**/app.js' // Escludi app.js dal build (è solo per Plesk)
+      '**/app.js', // Escludi app.js dal build (è solo per Plesk)
+      '**/.output/**' // Escludi .output dal build (viene generato dopo)
     ]
   },
   runtimeConfig: {
