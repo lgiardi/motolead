@@ -3,7 +3,7 @@
     <div class="w-full px-4 sm:px-6 lg:px-8">
       <div class="flex justify-between items-center h-16">
         <!-- Logo con link alla home -->
-        <div class="flex items-center">
+        <div class="flex flex-col items-center">
           <NuxtLink to="/" class="flex items-center">
           <img 
             src="/logo_prontomoto.svg" 
@@ -11,6 +11,7 @@
             class="h-10 w-auto"
           />
           </NuxtLink>
+          <span class="text-xs text-gray-600 mt-1">luca</span>
         </div>
 
         <!-- Menu Navigation -->
