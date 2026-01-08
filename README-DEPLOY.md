@@ -1,0 +1,265 @@
+# 🚀 Guida Deploy Automatico su Plesk con Git
+
+Questa guida ti accompagnerà passo-passo nella configurazione del deploy automatico su Plesk. Ogni volta che farai un `push` su GitHub, Plesk eseguirà automaticamente il deploy dell'applicazione.
+
+## 📋 Prerequisiti
+
+- Account Plesk con accesso al dominio `prontomoto.it`
+- Repository GitHub configurato: `https://github.com/lgiardi/prontomoto_plesk`
+- Node.js abilitato su Plesk per il dominio
+- Accesso SSH al server (opzionale, ma consigliato per debug)
+
+## 🎯 Panoramica del Processo
+
+```mermaid
+graph LR
+    A[Modifiche Locali] -->|git push| B[GitHub]
+    B -->|Webhook/Pull| C[Plesk Git]
+    C -->|Esegue .plesk-deploy.sh| D[Build Nuxt]
+    D -->|Riavvia App| E[Server Live]
+```
+
+## 📝 Step 1: Configurare il Repository Git su Plesk
+
+### 1.1 Accedi a Plesk
+
+1. Vai su **Domains** > **prontomoto.it**
+2. Clicca su **Git** (nella sezione "Dev Tools")
+
+### 1.2 Crea il Repository
+
+1. Clicca su **"Add Repository"** o **"Create repository"**
+2. Compila i campi:
+   - **Repository URL**: `https://github.com/lgiardi/prontomoto_plesk.git`
+   - **Repository name**: `prontomoto` (o lascia il default)
+   - **Deployment mode**: Seleziona **"Automatic"** ⚠️ IMPORTANTE
+   - **Server path**: `/httpdocs` (o la directory che preferisci)
+   - ✅ **Spunta "Enable additional deployment actions"**
+   - **Deployment actions**: Inserisci questo comando:
+     ```bash
+     bash .plesk-deploy.sh
+     ```
+
+3. Clicca su **"Create"**
+
+### 1.3 Configura le Credenziali (se necessario)
+
+Se il repository è privato:
+- Vai su **Settings** del repository
+- Aggiungi le credenziali GitHub (Personal Access Token)
+
+## 📝 Step 2: Configurare Node.js su Plesk
+
+### 2.1 Abilita Node.js
+
+1. Vai su **Node.js** (nella sezione "Dev Tools")
+2. Se non è già abilitato, clicca su **"Enable Node.js"**
+
+### 2.2 Configura l'Application Startup File
+
+1. **Application Startup File**: `app.js` ⚠️ IMPORTANTE
+2. **Application Root**: `/httpdocs` (o la directory del repository)
+3. **Application Mode**: `production`
+4. **Node.js Version**: Seleziona la versione più recente (consigliato 18.x o superiore)
+
+### 2.3 Configura le Variabili d'Ambiente
+
+1. Clicca su **"Custom environment variables"**
+2. Aggiungi tutte le variabili dal file `env.example`:
+
+```
+NUXT_PUBLIC_SUPABASE_URL=https://xffcrstnyfjthlaurlyx.supabase.co
+NUXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTgwNjA4OTgsImV4cCI6MjA3MzYzNjg5OH0.ksZs9k0fYCUZ0nKvF-s8LNL3SQQbppifIbtTVxpyQUE
+SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1ODA2MDg5OCwiZXhwIjoyMDczNjM2ODk4fQ.Kij1kL_Ja1i0zEAguZ0gooRv-YCic-THL-DDfLVubBY
+SMTP_HOST=authsmtp.securemail.pro
+SMTP_PORT=465
+SMTP_USER=info@prontomoto.it
+SMTP_PASS=Judin6lt#123
+SMTP_ADMIN_EMAIL=info@prontomoto.it
+SMTP_SENDER_NAME=ProntoMoto
+NODE_ENV=production
+```
+
+3. Clicca su **"OK"** per salvare
+
+### 2.4 Configura il Package Manager
+
+1. **Package Manager**: Seleziona `pnpm` (se disponibile) o `npm`
+2. Se `pnpm` non è disponibile, Plesk userà `npm` automaticamente
+
+### 2.5 Document Root (Opzionale ma Consigliato)
+
+⚠️ **Raccomandazione di sicurezza**: Imposta il Document Root su una sottocartella come `public/` invece di `/httpdocs` direttamente.
+
+1. **Document Root**: `/httpdocs/public` (se hai una cartella public)
+   - Oppure lascia `/httpdocs` se preferisci
+
+## 📝 Step 3: Prima Configurazione e Deploy Manuale
+
+### 3.1 Pull Iniziale del Repository
+
+1. Vai su **Git** > **prontomoto**
+2. Clicca su **"Pull"** per scaricare il codice iniziale
+
+### 3.2 Esegui il Build Manuale (Prima Volta)
+
+1. Vai su **Node.js**
+2. Clicca su **"Run Node.js commands"**
+3. Esegui questi comandi uno alla volta:
+
+```bash
+cd /httpdocs
+pnpm install
+# oppure: npm install
+```
+
+```bash
+pnpm run build
+# oppure: npm run build
+```
+
+### 3.3 Riavvia l'Applicazione
+
+1. Torna alla dashboard **Node.js**
+2. Clicca su **"Restart App"**
+
+### 3.4 Verifica che Funzioni
+
+1. Apri `http://prontomoto.it` nel browser
+2. Verifica che l'applicazione carichi correttamente
+
+## 📝 Step 4: Test del Deploy Automatico
+
+### 4.1 Fai una Modifica Locale
+
+1. Fai una piccola modifica (es. cambia un testo nella home)
+2. Committa e fai push:
+
+```bash
+git add .
+git commit -m "Test deploy automatico"
+git push origin main
+# oppure: git push origin master
+```
+
+### 4.2 Verifica su Plesk
+
+1. Vai su **Git** > **prontomoto**
+2. Dovresti vedere l'ultimo commit
+3. Se il deploy è automatico, vedrai il processo in esecuzione
+4. Controlla i log se ci sono errori
+
+### 4.3 Verifica il Sito
+
+1. Ricarica `http://prontomoto.it`
+2. Verifica che le modifiche siano presenti
+
+## 🔧 Troubleshooting
+
+### Problema: "app.js not found"
+
+**Soluzione**: 
+- Verifica che il file `app.js` sia nella root del repository
+- Controlla che il percorso in Plesk sia corretto
+
+### Problema: "Build failed"
+
+**Soluzione**:
+1. Controlla i log in **Node.js** > **"Run Node.js commands"**
+2. Verifica che tutte le dipendenze siano installate
+3. Controlla che `pnpm` o `npm` siano disponibili
+
+### Problema: "Port already in use"
+
+**Soluzione**:
+1. Riavvia l'applicazione da Plesk
+2. Verifica che non ci siano altre istanze in esecuzione
+
+### Problema: "Environment variables not found"
+
+**Soluzione**:
+1. Verifica che tutte le variabili siano configurate in **Custom environment variables**
+2. Riavvia l'applicazione dopo aver aggiunto le variabili
+
+### Problema: Deploy non si attiva automaticamente
+
+**Soluzione**:
+1. Verifica che il **Deployment mode** sia impostato su **"Automatic"**
+2. Controlla che lo script `.plesk-deploy.sh` sia eseguibile
+3. Verifica i log di Git su Plesk
+
+## 📚 Struttura File Importanti
+
+```
+prontomoto_nuxt2/
+├── app.js                 # Entry point per Plesk
+├── .plesk-deploy.sh       # Script di deploy automatico
+├── env.example           # Template variabili d'ambiente
+├── nuxt.config.ts        # Configurazione Nuxt (supporta variabili d'ambiente)
+├── package.json          # Dipendenze e script
+└── .gitignore           # File esclusi da Git
+```
+
+## 🔄 Workflow Quotidiano
+
+1. **Sviluppo Locale**:
+   ```bash
+   pnpm dev  # Avvia su localhost:3002
+   ```
+
+2. **Test Locale**:
+   - Verifica che tutto funzioni
+   - Testa le nuove funzionalità
+
+3. **Commit e Push**:
+   ```bash
+   git add .
+   git commit -m "Descrizione modifiche"
+   git push origin main
+   ```
+
+4. **Deploy Automatico**:
+   - Plesk rileva il push
+   - Esegue automaticamente `.plesk-deploy.sh`
+   - Build e riavvio dell'app
+   - Il sito è aggiornato in pochi minuti! 🎉
+
+## ⚠️ Note Importanti
+
+1. **Variabili d'Ambiente**: Non committare mai il file `.env` nel repository. Usa sempre le variabili d'ambiente di Plesk.
+
+2. **Porta**: Plesk imposta automaticamente la porta tramite `process.env.PORT`. Non hardcodare la porta nel codice.
+
+3. **Build Time**: Il primo build può richiedere alcuni minuti. I build successivi sono più veloci grazie alla cache.
+
+4. **Log**: Controlla sempre i log su Plesk se qualcosa non funziona:
+   - **Node.js** > **"Run Node.js commands"** per vedere l'output
+   - **Git** > **Logs** per vedere i log del deploy
+
+5. **Backup**: Prima di fare modifiche importanti, fai sempre un backup del repository o crea un branch.
+
+## 🆘 Supporto
+
+Se hai problemi:
+1. Controlla questa guida
+2. Verifica i log su Plesk
+3. Controlla che tutti i file siano presenti nel repository
+4. Verifica le variabili d'ambiente
+
+## ✅ Checklist Finale
+
+Prima di considerare il setup completo, verifica:
+
+- [ ] Repository Git configurato su Plesk
+- [ ] Deployment mode impostato su "Automatic"
+- [ ] Script `.plesk-deploy.sh` configurato nelle deployment actions
+- [ ] Node.js abilitato e configurato
+- [ ] `app.js` impostato come Application Startup File
+- [ ] Tutte le variabili d'ambiente configurate
+- [ ] Prima build eseguita con successo
+- [ ] Applicazione riavviata e funzionante
+- [ ] Test di deploy automatico completato con successo
+
+🎉 **Congratulazioni! Il deploy automatico è configurato!**
+
+Ogni volta che fai un push su GitHub, il sito si aggiornerà automaticamente.

@@ -22,3 +22,25 @@ logs
 .env
 .env.*
 !.env.example
+
+# File di backup
+*.backup
+**/*.backup
+
+# File temporanei e di test
+temp_*
+*_backup*
+test-*.js
+
+# File di documentazione e migrazioni (spostati in cartelle dedicate)
+docs/
+migrations/
+data/imports/
+
+# Cartella immagini scaricate (non necessaria per il progetto)
+downloaded-images/
+
+# File CSV e JSON di importazione (spostati in cartelle dedicate)
+*.csv
+concessionari_*.json
+schema-tabella-moto.json

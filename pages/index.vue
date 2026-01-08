@@ -13,15 +13,26 @@
           <MotoFilters 
             :filters="filters" 
             :stats="stats" 
-            @update:filters="(newFilters) => { console.log('🏠 Homepage: Filtri aggiornati:', newFilters); filters = newFilters }"
+            @update:filters="(newFilters) => { filters = newFilters }"
             @reset="resetFilters"
           />
       </div>
 
-        <!-- Loading State -->
-        <div v-if="loading" class="text-center py-12">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-[#90c149] mx-auto mb-4"></div>
-          <div class="text-lg text-gray-600">Caricamento moto...</div>
+        <!-- Loading State with Skeleton -->
+        <div v-if="loading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div v-for="i in 12" :key="i" class="rounded-2xl shadow-md overflow-hidden bg-white animate-pulse">
+            <div class="aspect-square bg-gray-200"></div>
+            <div class="p-6">
+              <div class="h-6 bg-gray-200 rounded mb-2"></div>
+              <div class="h-4 bg-gray-200 rounded mb-4 w-2/3"></div>
+              <div class="h-8 bg-gray-200 rounded mb-4"></div>
+              <div class="grid grid-cols-2 gap-3 mb-4">
+                <div class="h-16 bg-gray-200 rounded"></div>
+                <div class="h-16 bg-gray-200 rounded"></div>
+              </div>
+              <div class="h-10 bg-gray-200 rounded"></div>
+            </div>
+          </div>
         </div>
           
         <!-- Results -->
@@ -29,7 +40,7 @@
           <!-- Results Header -->
           <div class="flex justify-between items-center mb-6">
             <h2 class="text-2xl font-bold text-gray-900">
-              {{ filteredMotos.length }} moto trovate
+              {{ filteredMotos.length }} moto di {{ totalMotos || filteredMotos.length }} moto
             </h2>
             <div class="flex items-center space-x-4">
               <select v-model="sortBy" class="border rounded-lg px-3 py-2">
@@ -45,6 +56,7 @@
             <div 
               v-for="moto in paginatedMotos" 
               :key="moto._id"
+              :data-moto-id="moto._id || moto.id"
               :class="[
                 'rounded-2xl shadow-md overflow-hidden hover:shadow-lg transition-shadow',
                 cittaSelezionata && moto.concessionari?.some(c => c.citta === cittaSelezionata) 
@@ -72,16 +84,42 @@
                 
                 <!-- Immagine con tag img -->
                 <img 
-                  v-if="moto.immagineUrl"
-                  :src="moto.immagineUrl" 
+                  v-if="getCardImage(moto)"
+                  :src="getCardImage(moto)" 
                   :alt="`${moto.marca} ${moto.modello}`"
                   class="w-full h-full object-contain"
+                  loading="lazy"
+                  decoding="async"
                   @error="console.log('Errore caricamento immagine:', moto.immagineUrl)"
                 />
                 
-                <div v-if="!moto.immagineUrl" class="w-full h-full flex items-center justify-center">
+                <div v-else class="w-full h-full flex items-center justify-center">
                   <span class="text-4xl text-gray-400">🏍️</span>
                 </div>
+
+                <!-- Frecce gallery (lazy on-demand) -->
+                <button
+                  v-if="getMotoImages(moto).length > 1"
+                  type="button"
+                  class="absolute left-2 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors flex items-center justify-center"
+                  @click.stop.prevent="prevCardImage(moto)"
+                  aria-label="Immagine precedente"
+                >
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                  </svg>
+                </button>
+                <button
+                  v-if="getMotoImages(moto).length > 1"
+                  type="button"
+                  class="absolute right-2 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors flex items-center justify-center"
+                  @click.stop.prevent="nextCardImage(moto)"
+                  aria-label="Immagine successiva"
+                >
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                  </svg>
+                </button>
                 </div>
               </div>
               
@@ -190,7 +228,7 @@
             </div>
             
           <!-- No Results -->
-          <div v-else class="text-center py-12">
+          <div v-else-if="!loading" class="text-center py-12">
             <div class="text-6xl mb-4">🔍</div>
             <h3 class="text-xl font-semibold text-gray-900 mb-2">Nessuna moto trovata</h3>
             <p class="text-gray-600 mb-4">Prova a modificare i filtri di ricerca</p>
@@ -200,23 +238,46 @@
             >
               Reset Filtri
             </button>
-            </div>
+          </div>
             
-          <!-- Pagination -->
+          <!-- Paginazione Intelligente -->
           <div v-if="totalPages > 1" class="flex justify-center mt-8">
-            <nav class="flex space-x-2">
+            <nav class="flex items-center space-x-2">
               <button 
-                v-for="page in totalPages" 
+                @click="goToPage(currentPage - 1)"
+                :disabled="currentPage === 1"
+                class="px-3 py-2 text-gray-500 hover:text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                </svg>
+              </button>
+              
+              <button 
+                v-for="page in visiblePages" 
                 :key="page"
-                @click="currentPage = page"
+                @click="page !== '...' && goToPage(page)"
+                :disabled="page === '...'"
                 :class="[
-                  'px-3 py-2 rounded-md text-sm font-medium',
-                  currentPage === page 
+                  'px-3 py-2 rounded-lg text-sm font-medium',
+                  page === currentPage 
                     ? 'bg-[#90c149] text-white' 
-                    : 'bg-white text-gray-700 hover:bg-gray-50'
+                    : page === '...'
+                    ? 'text-gray-400 cursor-default'
+                    : 'text-gray-700 hover:bg-gray-100'
                 ]"
               >
                 {{ page }}
+              </button>
+              
+              <button 
+                @click="goToPage(currentPage + 1)"
+                :disabled="currentPage === totalPages"
+                class="px-3 py-2 text-gray-500 hover:text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                </svg>
               </button>
             </nav>
           </div>
@@ -228,6 +289,8 @@
 </template>
 
 <script setup>
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
+
 // Meta
 definePageMeta({
   layout: false
@@ -241,6 +304,48 @@ const currentPage = ref(1)
 const itemsPerPage = 12
 const sortBy = ref('marca')
 const filtersSection = ref(null)
+const totalMotos = ref(0) // Totale moto dal server
+
+// Card gallery state (per-moto)
+const cardImageIndexById = ref({})
+
+const getMotoKey = (moto) => {
+  return String(moto?._id || moto?.id || '')
+}
+
+const getMotoImages = (moto) => {
+  const imgs = []
+  if (moto?.immagineUrl) imgs.push(moto.immagineUrl)
+  if (Array.isArray(moto?.immaginiGallery)) imgs.push(...moto.immaginiGallery)
+  // Unique + valid
+  return Array.from(new Set(imgs.filter(Boolean)))
+}
+
+const getCardImage = (moto) => {
+  const key = getMotoKey(moto)
+  const imgs = getMotoImages(moto)
+  if (!imgs.length) return ''
+  const idx = cardImageIndexById.value[key] ?? 0
+  const safeIdx = Math.max(0, Math.min(idx, imgs.length - 1))
+  if (safeIdx !== idx) cardImageIndexById.value[key] = safeIdx
+  return imgs[safeIdx]
+}
+
+const prevCardImage = (moto) => {
+  const key = getMotoKey(moto)
+  const imgs = getMotoImages(moto)
+  if (imgs.length <= 1) return
+  const idx = cardImageIndexById.value[key] ?? 0
+  cardImageIndexById.value[key] = (idx - 1 + imgs.length) % imgs.length
+}
+
+const nextCardImage = (moto) => {
+  const key = getMotoKey(moto)
+  const imgs = getMotoImages(moto)
+  if (imgs.length <= 1) return
+  const idx = cardImageIndexById.value[key] ?? 0
+  cardImageIndexById.value[key] = (idx + 1) % imgs.length
+}
 
 
 // Filters
@@ -253,13 +358,132 @@ const filters = ref({
   citta: ''
 })
 
-// Carica la città dal localStorage all'avvio
-onMounted(() => {
-  const savedCity = localStorage.getItem('selectedCity')
-  if (savedCity) {
-    filters.value.citta = savedCity
-    console.log('✅ Città caricata dal localStorage:', savedCity)
+// Evita side-effects (watch filtri) durante il ripristino stato quando si rientra dal modal
+const isRestoringFromModal = ref(false)
+
+// Carica i filtri salvati all'avvio (quando si torna dal modal)
+onMounted(async () => {
+  isRestoringFromModal.value = true
+  // #region agent log
+  fetch('http://127.0.0.1:7242/ingest/f0ef44a4-b200-4f2c-8cb5-be77d0ed2316',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:'debug-session',runId:'run1',hypothesisId:'H2',location:'pages/index.vue:onMounted',message:'mounted_start',data:{savedMotoId:typeof window!=='undefined'?sessionStorage.getItem('selectedMotoId'):null,savedScroll:typeof window!=='undefined'?sessionStorage.getItem('scrollPosition'):null,hasSavedFilters:typeof window!=='undefined'?!!sessionStorage.getItem('filters'):null,scrollYNow:typeof window!=='undefined'?window.scrollY:null},timestamp:Date.now()})}).catch(()=>{});
+  // #endregion
+
+  // Ripristina anche la pagina della lista (fondamentale quando sei in fondo/paginazione)
+  const savedListPageRaw = typeof window !== 'undefined' ? sessionStorage.getItem('selectedListPage') : null
+  const savedListPage = savedListPageRaw ? parseInt(savedListPageRaw, 10) : NaN
+  if (Number.isFinite(savedListPage) && savedListPage > 0) {
+    const prevPage = currentPage.value
+    currentPage.value = savedListPage
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/f0ef44a4-b200-4f2c-8cb5-be77d0ed2316',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:'debug-session',runId:'run1',hypothesisId:'H5',location:'pages/index.vue:onMounted',message:'restored_list_page',data:{prevPage,restoredPage:currentPage.value},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
   }
+
+  // Prima prova a caricare tutti i filtri dal sessionStorage
+  const savedFilters = sessionStorage.getItem('filters')
+  if (savedFilters) {
+    try {
+      const parsed = JSON.parse(savedFilters)
+      // Ripristina tutti i filtri salvati
+      filters.value = { ...filters.value, ...parsed }
+      console.log('✅ Filtri ripristinati dal sessionStorage:', parsed)
+    } catch (e) {
+      console.error('❌ Errore nel parsing dei filtri salvati:', e)
+    }
+  }
+  
+  // Fallback: carica solo la città dal localStorage (per compatibilità)
+  const savedCity = localStorage.getItem('selectedCity')
+  if (savedCity && !filters.value.citta) {
+    filters.value.citta = savedCity
+  }
+  
+  await loadMotos()
+  await loadStats()
+
+  // #region agent log
+  fetch('http://127.0.0.1:7242/ingest/f0ef44a4-b200-4f2c-8cb5-be77d0ed2316',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:'debug-session',runId:'run1',hypothesisId:'H2',location:'pages/index.vue:onMounted',message:'after_data_loaded',data:{motosLen:Array.isArray(motos.value)?motos.value.length:null,totalMotos:totalMotos.value,serverTotalPages:serverTotalPages.value,currentPage:currentPage.value,scrollYNow:typeof window!=='undefined'?window.scrollY:null},timestamp:Date.now()})}).catch(()=>{});
+  // #endregion
+  
+  // Ripristina la posizione di scroll DOPO che i dati sono caricati
+  await nextTick()
+  
+  const savedMotoId = sessionStorage.getItem('selectedMotoId')
+  const savedScrollPosition = sessionStorage.getItem('scrollPosition')
+
+  // #region agent log
+  fetch('http://127.0.0.1:7242/ingest/f0ef44a4-b200-4f2c-8cb5-be77d0ed2316',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:'debug-session',runId:'run1',hypothesisId:'H4',location:'pages/index.vue:onMounted',message:'restore_attempt',data:{savedMotoId: savedMotoId || null, savedScrollPosition: savedScrollPosition || null, scrollYNow: typeof window!=='undefined'?window.scrollY:null},timestamp:Date.now()})}).catch(()=>{});
+  // #endregion
+  
+  if (savedMotoId || savedScrollPosition) {
+    // Prova prima a scrollare alla card della moto selezionata (più preciso)
+    if (savedMotoId) {
+      const motoElement = document.querySelector(`[data-moto-id="${savedMotoId}"]`)
+      const savedRectTopStr = sessionStorage.getItem('selectedMotoRectTop')
+      const savedRectTop = savedRectTopStr != null ? Number(savedRectTopStr) : NaN
+      if (motoElement && Number.isFinite(savedRectTop)) {
+        let adjustAttempts = 0
+
+        // Scrolla alla card della moto con un offset per centrarla meglio
+        const elementTop = motoElement.getBoundingClientRect().top + window.scrollY
+        // Offset = rectTop salvato al click (così torni allo stesso pixel rispetto alla card)
+        const offset = savedRectTop
+        const targetTop = elementTop - offset
+        // #region agent log
+        fetch('http://127.0.0.1:7242/ingest/f0ef44a4-b200-4f2c-8cb5-be77d0ed2316',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:'debug-session',runId:'run1',hypothesisId:'H1',location:'pages/index.vue:onMounted',message:'scroll_to_card_before',data:{savedMotoId,offset,elementTop,targetTop,scrollYBefore:window.scrollY,rectTopBefore:motoElement.getBoundingClientRect().top},timestamp:Date.now()})}).catch(()=>{});
+        // #endregion
+        window.scrollTo({ top: targetTop, behavior: 'auto' })
+        // #region agent log
+        requestAnimationFrame(() => {
+          fetch('http://127.0.0.1:7242/ingest/f0ef44a4-b200-4f2c-8cb5-be77d0ed2316',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:'debug-session',runId:'run1',hypothesisId:'H1',location:'pages/index.vue:onMounted',message:'scroll_to_card_after',data:{savedMotoId,targetTop,scrollYAfter:window.scrollY,rectTopAfter:motoElement.getBoundingClientRect().top},timestamp:Date.now()})}).catch(()=>{});
+          // #region agent log
+          if (typeof document !== 'undefined') {
+            const docH = document.documentElement?.scrollHeight || null
+            const innerH = window.innerHeight || null
+            const maxScroll = (docH != null && innerH != null) ? Math.max(0, docH - innerH) : null
+            const distToBottom = (maxScroll != null) ? (maxScroll - window.scrollY) : null
+            fetch('http://127.0.0.1:7242/ingest/f0ef44a4-b200-4f2c-8cb5-be77d0ed2316',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:'debug-session',runId:'run1',hypothesisId:'H5',location:'pages/index.vue:onMounted',message:'after_metrics',data:{savedMotoId,docH,innerH,maxScroll,scrollY:window.scrollY,distToBottom,rectTop:motoElement.getBoundingClientRect().top},timestamp:Date.now()})}).catch(()=>{});
+          }
+          // #endregion
+          
+          // Se c'è un piccolo layout shift, correggi senza timeout (massimo 3 frame)
+          const rectTopAfter = motoElement.getBoundingClientRect().top
+          const delta = rectTopAfter - offset
+          if (Math.abs(delta) > 1 && adjustAttempts < 3) {
+            adjustAttempts += 1
+            window.scrollTo({ top: window.scrollY + delta, behavior: 'auto' })
+          }
+        })
+        // #endregion
+        console.log('✅ Scroll ripristinato alla moto:', savedMotoId)
+        sessionStorage.removeItem('scrollPosition')
+        sessionStorage.removeItem('selectedMotoId')
+        sessionStorage.removeItem('selectedMotoRectTop')
+        sessionStorage.removeItem('selectedListPage')
+        isRestoringFromModal.value = false
+        return
+      }
+    }
+    
+    // Fallback: usa la posizione di scroll salvata
+    if (savedScrollPosition) {
+      const scrollY = parseInt(savedScrollPosition, 10)
+      // Usa requestAnimationFrame per assicurarsi che il DOM sia completamente renderizzato
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: scrollY, behavior: 'auto' })
+        // #region agent log
+        fetch('http://127.0.0.1:7242/ingest/f0ef44a4-b200-4f2c-8cb5-be77d0ed2316',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:'debug-session',runId:'run1',hypothesisId:'H4',location:'pages/index.vue:onMounted',message:'scroll_to_savedY_after',data:{scrollYTarget:scrollY,scrollYAfter:window.scrollY},timestamp:Date.now()})}).catch(()=>{});
+        // #endregion
+        console.log('✅ Scroll ripristinato alla posizione:', scrollY)
+        sessionStorage.removeItem('scrollPosition')
+        sessionStorage.removeItem('selectedMotoId')
+        sessionStorage.removeItem('selectedMotoRectTop')
+        sessionStorage.removeItem('selectedListPage')
+      })
+    }
+  }
+
+  isRestoringFromModal.value = false
 })
 
 // Stats for filters
@@ -301,9 +525,12 @@ const filteredMotos = computed(() => {
     filtered = filtered.filter(moto => moto.allestimento === filters.value.allestimento)
   }
   if (filters.value.citta) {
-    filtered = filtered.filter(moto => 
-      moto.concessionari?.some(c => c.citta === filters.value.citta)
-    )
+    const cittaFiltro = filters.value.citta.trim().toLowerCase()
+    filtered = filtered.filter(moto => {
+      // Se non abbiamo dati di concessionari, non escludiamo la moto
+      if (!moto.concessionari || moto.concessionari.length === 0) return true
+      return moto.concessionari.some(c => (c.citta || '').trim().toLowerCase() === cittaFiltro)
+    })
   }
   
   // Sort
@@ -321,37 +548,111 @@ const filteredMotos = computed(() => {
   return filtered
 })
 
+// Usa totalPages dal server se disponibile, altrimenti calcola dal client
 const totalPages = computed(() => {
+  // Se abbiamo un totale dal server, usalo
+  if (serverTotalPages.value > 0) {
+    return serverTotalPages.value
+  }
+  // Altrimenti calcola dal client
   return Math.ceil(filteredMotos.value.length / itemsPerPage)
 })
 
+const serverTotalPages = ref(0)
+
+// Usa direttamente i dati dal server (già paginati)
 const paginatedMotos = computed(() => {
+  // Se usiamo paginazione lato server, restituisci direttamente le moto caricate
+  // Altrimenti usa la paginazione lato client
+  if (serverTotalPages.value > 0) {
+    return filteredMotos.value
+  }
+  // Fallback: paginazione lato client
   const start = (currentPage.value - 1) * itemsPerPage
   const end = start + itemsPerPage
   return filteredMotos.value.slice(start, end)
 })
 
+const visiblePages = computed(() => {
+  const pages = []
+  const total = totalPages.value
+  const current = currentPage.value
+  
+  if (total <= 7) {
+    for (let i = 1; i <= total; i++) {
+      pages.push(i)
+    }
+  } else {
+    if (current <= 4) {
+      for (let i = 1; i <= 5; i++) pages.push(i)
+      pages.push('...')
+      pages.push(total)
+    } else if (current >= total - 3) {
+      pages.push(1)
+      pages.push('...')
+      for (let i = total - 4; i <= total; i++) pages.push(i)
+    } else {
+      pages.push(1)
+      pages.push('...')
+      for (let i = current - 1; i <= current + 1; i++) pages.push(i)
+      pages.push('...')
+      pages.push(total)
+    }
+  }
+  
+  return pages
+})
+
 // Methods
 const goToMoto = (moto) => {
+  const motoId = String(moto?._id || moto?.id || '')
+  const scrollYNow = (typeof window !== 'undefined') ? window.scrollY : null
+  let cardRectTop = null
+  if (typeof document !== 'undefined' && motoId) {
+    const el = document.querySelector(`[data-moto-id="${motoId}"]`)
+    cardRectTop = el ? el.getBoundingClientRect().top : null
+  }
+  // #region agent log
+  fetch('http://127.0.0.1:7242/ingest/f0ef44a4-b200-4f2c-8cb5-be77d0ed2316',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:'debug-session',runId:'run1',hypothesisId:'H1',location:'pages/index.vue:goToMoto',message:'click_open_modal',data:{motoId,scrollYNow,cardRectTop,currentPage:currentPage.value,totalPages:totalPages.value,hasSavedScroll:typeof window!=='undefined'?!!sessionStorage.getItem('scrollPosition'):null},timestamp:Date.now()})}).catch(()=>{});
+  // #endregion
+  // #region agent log
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    const docH = document.documentElement?.scrollHeight || null
+    const innerH = window.innerHeight || null
+    const maxScroll = (docH != null && innerH != null) ? Math.max(0, docH - innerH) : null
+    const distToBottom = (maxScroll != null) ? (maxScroll - window.scrollY) : null
+    fetch('http://127.0.0.1:7242/ingest/f0ef44a4-b200-4f2c-8cb5-be77d0ed2316',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:'debug-session',runId:'run1',hypothesisId:'H5',location:'pages/index.vue:goToMoto',message:'click_metrics',data:{motoId,docH,innerH,maxScroll,scrollY:window.scrollY,distToBottom},timestamp:Date.now()})}).catch(()=>{});
+  }
+  // #endregion
+
   // Crea URL basato su categoria e marca-modello
   const categoria = moto.categoria?.toLowerCase().replace(/\s+/g, '-') || 'moto'
   const marca = moto.marca?.toLowerCase().replace(/\s+/g, '-') || ''
   const modello = moto.modello?.toLowerCase().replace(/\s+/g, '-') || ''
   const slug = `${marca}-${modello}`
   
-  // Salva la città selezionata nel localStorage
-  if (filters.value.citta) {
-    localStorage.setItem('selectedCity', filters.value.citta)
-    console.log('✅ Città salvata nel localStorage:', filters.value.citta)
-  } else {
-    localStorage.removeItem('selectedCity')
-    console.log('❌ Nessuna città da salvare')
+  // Salva TUTTI i filtri nel sessionStorage prima di aprire il modal
+  sessionStorage.setItem('filters', JSON.stringify(filters.value))
+  
+  // Salva la posizione di scroll PRIMA di navigare al modal
+  if (typeof window !== 'undefined') {
+    sessionStorage.setItem('scrollPosition', window.scrollY.toString())
+    sessionStorage.setItem('selectedMotoId', moto._id || moto.id)
+    sessionStorage.setItem('selectedListPage', String(currentPage.value))
+    if (typeof cardRectTop === 'number' && Number.isFinite(cardRectTop)) {
+      sessionStorage.setItem('selectedMotoRectTop', String(cardRectTop))
+    }
   }
   
-  console.log('Navigating to:', `/${categoria}/${slug}`)
-  console.log('Filtro città attivo:', filters.value.citta)
-  
-  navigateTo(`/${categoria}/${slug}`)
+  // Salva anche la città selezionata nel localStorage (per compatibilità)
+  if (filters.value.citta) {
+    localStorage.setItem('selectedCity', filters.value.citta)
+  } else {
+    localStorage.removeItem('selectedCity')
+  }
+
+  // Naviga alla pagina moto con modal aperto (?modal=true)
+  navigateTo(`/${categoria}/${slug}?modal=true`)
 }
 
 const getConcessionariInCitta = (moto, citta) => {
@@ -371,6 +672,7 @@ const resetFilters = () => {
     citta: ''
   }
   currentPage.value = 1
+  // Evita doppie chiamate: il watch sui filtri ricarica moto + stats
 }
 
 const scrollToFilters = () => {
@@ -428,10 +730,8 @@ const calculateStats = () => {
   
   // Filtra le moto in base ai filtri attuali (escluso il filtro per cui stiamo calcolando le stats)
   const filteredMotos = motos.value.filter(moto => {
-    // Applica tutti i filtri tranne quello per cui stiamo calcolando le statistiche
     if (filters.value.categoria && moto.categoria !== filters.value.categoria) return false
     
-    // Per il filtro cilindrata, usa la cilindrata normalizzata
     if (filters.value.cilindrata) {
       const motoCilindrataNormalizzata = normalizeCilindrata(moto.cilindrata, moto.modello)
       const filtroCilindrata = parseInt(filters.value.cilindrata)
@@ -442,21 +742,22 @@ const calculateStats = () => {
     if (filters.value.modello && moto.modello !== filters.value.modello) return false
     if (filters.value.allestimento && moto.allestimento !== filters.value.allestimento) return false
     
-    // Se c'è un filtro città, filtra solo le moto disponibili in quella città
     if (filters.value.citta) {
-      return moto.concessionari?.some(c => c.citta === filters.value.citta) || false
+      const hasConcessionarioInCitta = moto.concessionari?.some(c => {
+        if (!c || !c.citta) return false
+        return c.citta.trim().toLowerCase() === filters.value.citta.trim().toLowerCase()
+      }) || false
+      return hasConcessionarioInCitta
     }
     
     return true
   })
   
   filteredMotos.forEach(moto => {
-    // Categories
     if (moto.categoria) {
       categories[moto.categoria] = (categories[moto.categoria] || 0) + 1
     }
     
-    // Cilindrate (normalizzate)
     if (moto.cilindrata || moto.modello) {
       const cilindrataNormalizzata = normalizeCilindrata(moto.cilindrata, moto.modello)
       if (cilindrataNormalizzata) {
@@ -464,30 +765,34 @@ const calculateStats = () => {
       }
     }
     
-    // Marche
     if (moto.marca) {
       marche[moto.marca] = (marche[moto.marca] || 0) + 1
     }
     
-    // Modelli
     if (moto.modello) {
       modelli[moto.modello] = (modelli[moto.modello] || 0) + 1
     }
     
-    // Allestimenti
     if (moto.allestimento) {
       allestimenti[moto.allestimento] = (allestimenti[moto.allestimento] || 0) + 1
     }
     
-    // Città
     if (moto.concessionari && Array.isArray(moto.concessionari)) {
       moto.concessionari.forEach(concessionario => {
         if (concessionario && concessionario.citta) {
-          citta[concessionario.citta] = (citta[concessionario.citta] || 0) + 1
+          const cittaValue = typeof concessionario.citta === 'string' 
+            ? concessionario.citta.trim() 
+            : String(concessionario.citta || '').trim()
+          
+          if (cittaValue && cittaValue.length > 0) {
+            citta[cittaValue] = (citta[cittaValue] || 0) + 1
+          }
         }
       })
     }
   })
+  
+  const cittaArray = Object.entries(citta).map(([name, count]) => ({ name, count }))
   
   stats.value = {
     categorie: Object.entries(categories).map(([name, count]) => ({ name, count })),
@@ -495,35 +800,98 @@ const calculateStats = () => {
     marche: Object.entries(marche).map(([name, count]) => ({ name, count })),
     modelli: Object.entries(modelli).map(([name, count]) => ({ name, count })),
     allestimenti: Object.entries(allestimenti).map(([name, count]) => ({ name, count })),
-    citta: Object.entries(citta).map(([name, count]) => ({ name, count }))
+    citta: cittaArray.sort((a, b) => a.name.localeCompare(b.name))
   }
 }
 
-// Load data
-onMounted(async () => {
+// Load motos with pagination (ottimizzato per performance)
+const loadMotos = async () => {
   try {
-    console.log('🚀 Caricamento moto dalla home page...')
-    const data = await $fetch('/api/motos')
-    console.log('✅ Dati ricevuti:', data)
-    console.log('📊 Numero moto ricevute:', data?.length || 0)
-    motos.value = data || []
-    if (motos.value.length > 0) {
-      console.log('✅ Prima moto:', motos.value[0])
+    loading.value = true
+    
+    // Carica solo le prime 24 moto inizialmente (infinite scroll)
+    const response = await $fetch('/api/motos', { 
+      query: {
+        page: currentPage.value,
+        limit: 24, // Carica solo 24 moto per volta (infinite scroll)
+        ...filters.value
+      }
+    })
+    
+    console.log('📦 Risposta API:', response)
+    
+    // Gestisci sia il formato nuovo (con data) che quello vecchio (array diretto)
+    // Sostituisci sempre i dati quando cambia pagina (paginazione lato server)
+    if (response && Array.isArray(response)) {
+      motos.value = response
+    } else if (response && response.data && Array.isArray(response.data)) {
+      motos.value = response.data
+      // Aggiorna totalPages e totalMotos dal response
+      if (response.total) {
+        totalMotos.value = response.total
+        serverTotalPages.value = Math.ceil(response.total / 24)
+      }
+    } else {
+      console.error('❌ Formato risposta non valido:', response)
+      motos.value = []
     }
-    calculateStats()
+    
+    console.log('✅ Moto caricate per pagina', currentPage.value, ':', motos.value.length)
   } catch (error) {
-    console.error('❌ Errore nel caricamento moto:', error)
+    console.error('❌ Errore caricamento moto:', error)
     console.error('❌ Dettagli errore:', error.message, error.stack)
     alert('Errore nel caricamento delle moto. Controlla la console per i dettagli.')
+    motos.value = []
   } finally {
     loading.value = false
   }
-})
+}
 
-// Watch filters to reset pagination and recalculate stats
+// Carica statistiche (inclusa città) da API dedicata, indipendente dai dati moto caricati
+const loadStats = async () => {
+  try {
+    const res = await $fetch('/api/motos/stats', {
+      query: {
+        ...filters.value
+      }
+    })
+    if (res) {
+      stats.value = {
+        categorie: Array.isArray(res.categorie) ? res.categorie : [],
+        cilindrate: Array.isArray(res.cilindrate) ? res.cilindrate : [],
+        marche: Array.isArray(res.marche) ? res.marche : [],
+        modelli: Array.isArray(res.modelli) ? res.modelli : [],
+        allestimenti: Array.isArray(res.allestimenti) ? res.allestimenti : [],
+        citta: Array.isArray(res.citta) ? res.citta : []
+      }
+      console.log('✅ Stats caricate:', stats.value)
+    }
+  } catch (error) {
+    console.error('❌ Errore caricamento stats:', error)
+  }
+}
+
+const goToPage = async (page) => {
+  if (page >= 1 && page <= totalPages.value) {
+    currentPage.value = page
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    // Ricarica le moto per la nuova pagina
+    await loadMotos()
+  }
+}
+
+// Watch filters to reload motos
 watch(filters, () => {
+  if (isRestoringFromModal.value) {
+    return
+  }
+  const hasRestore = (typeof window !== 'undefined') ? !!sessionStorage.getItem('scrollPosition') : false
+  // #region agent log
+  if (hasRestore) fetch('http://127.0.0.1:7242/ingest/f0ef44a4-b200-4f2c-8cb5-be77d0ed2316',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:'debug-session',runId:'run1',hypothesisId:'H3',location:'pages/index.vue:watch(filters)',message:'filters_watch_triggered_during_restore',data:{currentPageBefore:currentPage.value,filters:{citta:filters.value?.citta||'',categoria:filters.value?.categoria||'',marca:filters.value?.marca||''}},timestamp:Date.now()})}).catch(()=>{});
+  // #endregion
   currentPage.value = 1
-  calculateStats() // Ricalcola le statistiche quando cambiano i filtri
+  loadMotos()
+  loadStats()
 }, { deep: true })
 
 </script>

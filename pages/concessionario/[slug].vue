@@ -358,6 +358,20 @@ definePageMeta({
 const route = useRoute()
 const router = useRouter()
 
+// Funzione per normalizzare slug
+function normalizeSlug(str: string): string {
+  if (!str) return ''
+  return str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+}
+
 // State
 const loading = ref(true)
 const error = ref<string | null>(null)
@@ -549,14 +563,22 @@ const goToServizio = (servizio: any) => {
 // Load data
 onMounted(async () => {
   try {
-    const concessionarioId = route.params.id as string
+    const slugOrId = route.params.slug as string
     
-    // Carica info concessionario
-    const concessionarioData = await $fetch(`/api/concessionario/${concessionarioId}`)
+    // Carica info concessionario (l'API accetta sia slug che ID)
+    const concessionarioData = await $fetch(`/api/concessionario/${slugOrId}`)
     concessionario.value = concessionarioData
     
+    // Se l'URL non corrisponde allo slug corretto, reindirizza
+    if (concessionarioData.slug && concessionarioData.slug !== slugOrId) {
+      await navigateTo(`/concessionario/${concessionarioData.slug}`, { replace: true })
+      return
+    }
+    
+    const concessionarioId = concessionarioData.id
+    
     // Popola i dati del concessionario nelle moto
-    const motosData = await $fetch(`/api/concessionario/${concessionarioId}/motos`)
+    const motosData = await $fetch(`/api/concessionario/${slugOrId}/motos`)
     motosNuove.value = motosData.map((m: any) => ({
       ...m,
       concessionari: [{
@@ -570,7 +592,7 @@ onMounted(async () => {
     
     // Carica moto usate
     try {
-      const motoUsateData = await $fetch(`/api/concessionario/${concessionarioId}/moto-usate`)
+      const motoUsateData = await $fetch(`/api/concessionario/${slugOrId}/moto-usate`)
       motoUsate.value = motoUsateData || []
     } catch (e) {
       console.warn('Nessuna moto usata trovata:', e)
@@ -579,7 +601,7 @@ onMounted(async () => {
     
     // Carica servizi
     try {
-      const serviziData = await $fetch(`/api/concessionario/${concessionarioId}/servizi`)
+      const serviziData = await $fetch(`/api/concessionario/${slugOrId}/servizi`)
       servizi.value = serviziData || []
     } catch (e) {
       console.warn('Nessun servizio trovato:', e)
@@ -602,4 +624,12 @@ watch(filters, () => {
   calculateStats()
 }, { deep: true })
 </script>
+
+
+
+
+
+
+
+
 

@@ -4,6 +4,15 @@ const supabaseUrl = process.env.SUPABASE_URL || 'https://xffcrstnyfjthlaurlyx.su
 const supabaseKey = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTgwNjA4OTgsImV4cCI6MjA3MzYzNjg5OH0.ksZs9k0fYCUZ0nKvF-s8LNL3SQQbppifIbtTVxpyQUE'
 const supabase = createClient(supabaseUrl, supabaseKey)
 
+// Cache in memoria per categoria: evita di riscaricare tutte le moto ogni volta
+// key: categoriaSlug -> { index: Map<motoSlug, motoId>, builtAt }
+const motoSlugIndexByCategoria = new Map<string, { index: Map<string, string>; builtAt: number }>()
+const MOTO_SLUG_INDEX_TTL_MS = 10 * 60 * 1000
+
+// Cache in memoria per dettaglio moto (risposta già pronta)
+const motoDetailCache = new Map<string, { data: any; builtAt: number }>()
+const MOTO_DETAIL_TTL_MS = 5 * 60 * 1000
+
 // Funzione per convertire categoria in slug URL
 function categoryToSlug(categoria: string): string {
   if (!categoria) return 'moto'
@@ -33,6 +42,60 @@ function createSlug(marca: string, modello: string): string {
   return `${marcaSlug}-${modelloSlug}`
 }
 
+function normalizeCategoriaSlug(categoria: string): string {
+  if (!categoria) return 'moto'
+  return categoria.toLowerCase().replace(/\s+/g, '-')
+}
+
+async function getMotoIdByCategoriaESlug(categoriaSlug: string, motoSlug: string): Promise<string | null> {
+  const now = Date.now()
+  const categoriaNorm = normalizeCategoriaSlug(categoriaSlug)
+  const cache = motoSlugIndexByCategoria.get(categoriaNorm)
+  if (cache && now - cache.builtAt < MOTO_SLUG_INDEX_TTL_MS) {
+    return cache.index.get(motoSlug) || null
+  }
+
+  // Ricostruisci indice SOLO per la categoria richiesta (molto più veloce)
+  let motos: any[] | null = null
+  let error: any = null
+
+  // 1) tentativo diretto: categoria già in formato slug
+  const res1 = await supabase
+    .from('moto')
+    .select('id, marca, modello, categoria')
+    .eq('is_disponibile', true)
+    .eq('categoria', categoriaNorm)
+  motos = res1.data || null
+  error = res1.error
+
+  // 2) fallback: categoria in DB potrebbe avere spazi (es. "scooter ruote basse")
+  if ((!motos || motos.length === 0) && !error) {
+    const categoriaSpazi = categoriaNorm.replace(/-/g, ' ')
+    const res2 = await supabase
+      .from('moto')
+      .select('id, marca, modello, categoria')
+      .eq('is_disponibile', true)
+      .ilike('categoria', categoriaSpazi)
+    motos = res2.data || null
+    error = res2.error
+  }
+
+  if (error) {
+    console.error('Errore Supabase nel recupero indice moto (per categoria):', error)
+    return null
+  }
+
+  const idx = new Map<string, string>()
+  for (const m of motos || []) {
+    const slug = createSlug(m.marca, m.modello)
+    if (!slug || !m.id) continue
+    if (!idx.has(slug)) idx.set(slug, m.id.toString())
+  }
+
+  motoSlugIndexByCategoria.set(categoriaNorm, { index: idx, builtAt: now })
+  return idx.get(motoSlug) || null
+}
+
 export default defineEventHandler(async (event) => {
   try {
     const body = await readBody(event)
@@ -45,120 +108,120 @@ export default defineEventHandler(async (event) => {
       })
     }
     
-    console.log('Cerca moto per:', { categoria, slug, citta })
-    
-    // Cerca tutte le moto con tutti i campi tecnici
-    const { data: motos, error: motosError } = await supabase
+    // Lookup veloce: categoria+slug -> id (cache in memoria)
+    // Nota: in DB la categoria può avere maiuscole/spazi: prova più varianti
+    const categoriaNorm = normalizeCategoriaSlug(categoria)
+    const motoId =
+      (await getMotoIdByCategoriaESlug(categoriaNorm, slug)) ||
+      (await getMotoIdByCategoriaESlug(categoria, slug))
+    if (!motoId) {
+      throw createError({ statusCode: 404, statusMessage: 'Moto non trovata' })
+    }
+
+    // Cache hit: restituisci subito (UX super veloce)
+    const cached = motoDetailCache.get(motoId)
+    if (cached && Date.now() - cached.builtAt < MOTO_DETAIL_TTL_MS) {
+      return {
+        ...cached.data,
+        cittaSelezionata: citta || null
+      }
+    }
+
+    // Recupera solo la moto trovata (1 riga)
+    const { data: motoTrovata, error: motoError } = await supabase
       .from('moto')
       .select('*')
-      .eq('is_disponibile', true)
-    
-    if (motosError) {
-      console.error('Errore Supabase nel recupero moto:', motosError)
-      throw createError({
-        statusCode: 500,
-        statusMessage: 'Errore del server durante il recupero delle moto.',
-        data: motosError.message
-      })
-    }
-    
-    // Trova la moto che corrisponde alla categoria e slug
-    const motoTrovata = motos.find(moto => {
-      const motoCategoria = moto.categoria?.toLowerCase().replace(/\s+/g, '-') || 'moto'
-      const motoSlug = createSlug(moto.marca, moto.modello)
-      
-      console.log('Checking moto:', { 
-        motoCategoria, 
-        motoSlug, 
-        categoria, 
-        slug,
-        match: motoCategoria === categoria && motoSlug === slug
-      })
-      
-      return motoCategoria === categoria && motoSlug === slug
-    })
-    
-    if (!motoTrovata) {
+      .eq('id', motoId)
+      .single()
+
+    if (motoError || !motoTrovata) {
+      console.error('Errore Supabase nel recupero moto singola:', motoError)
       throw createError({
         statusCode: 404,
-        statusMessage: 'Moto non trovata'
+        statusMessage: 'Moto non trovata',
+        data: motoError?.message
       })
     }
     
-    // Recupera TUTTI i concessionari associati (non filtrati per città)
-    const { data: concessionari, error: concessionariError } = await supabase
+    // Recupera collegamenti moto-concessionari (senza join pesante)
+    const { data: linkRows, error: linkError } = await supabase
       .from('moto_concessionari')
-      .select(`
-        concessionario_id,
-        prezzo_speciale,
-        disponibile,
-        quantita,
-        colore,
-        promozioni,
-        foto_principale,
-        foto_gallery,
-        note,
-        moto_id,
-        concessionari!inner(
-          id,
-          nome,
-          citta,
-          provincia,
-          telefono,
-          email,
-          via
-        )
-      `)
+      .select('concessionario_id, prezzo_speciale, disponibile, quantita, colore, promozioni, foto_principale, note, moto_id')
       .eq('moto_id', motoTrovata.id.toString())
-    
-    if (concessionariError) {
-      console.error(`Errore Supabase per concessionari moto ${motoTrovata.id}:`, concessionariError)
+
+    if (linkError) {
+      console.error(`Errore Supabase per collegamenti moto_concessionari (${motoTrovata.id}):`, linkError)
     }
-    
-    // Log dei dati recuperati per debug
-    if (concessionari && concessionari.length > 0) {
-      console.log('📊 Dati recuperati dal database per i concessionari:')
-      concessionari.forEach((c, idx) => {
-        console.log(`  Concessionario ${idx + 1}:`, {
-          nome: c.concessionari?.nome,
-          prezzo_speciale: c.prezzo_speciale,
-          disponibile: c.disponibile,
-          quantita: c.quantita,
-          colore: c.colore,
-          promozioni: c.promozioni,
-          foto_principale: c.foto_principale ? 'presente' : 'null',
-          foto_gallery: c.foto_gallery ? (Array.isArray(c.foto_gallery) ? `${c.foto_gallery.length} foto` : 'presente') : 'null',
-          note: c.note ? 'presente' : 'null'
-        })
-      })
+
+    const linkSafe = (linkRows || []).filter(Boolean)
+    const concessionarioIds = Array.from(new Set(linkSafe.map(r => r.concessionario_id).filter(Boolean))) as string[]
+
+    // Recupera concessionari (solo active)
+    let concessionariById = new Map<string, any>()
+    if (concessionarioIds.length > 0) {
+      const { data: concessionari, error: concError } = await supabase
+        .from('concessionari')
+        .select('id, nome, citta, provincia, telefono, email, via, status')
+        .in('id', concessionarioIds)
+        .eq('status', 'active')
+
+      if (concError) {
+        console.error('Errore Supabase nel recupero concessionari:', concError)
+      } else if (concessionari) {
+        concessionariById = new Map(concessionari.map((c: any) => [c.id, c]))
+      }
     }
-    
-    // Estrai le città uniche dai concessionari
-    const cittaDisponibili = [...new Set(concessionari?.map(c => c.concessionari.citta) || [])]
-    console.log('🏙️ Città disponibili per moto:', cittaDisponibili)
-    console.log('🏢 Concessionari trovati:', concessionari?.length || 0)
-    
-    // Recupera i rating per ogni concessionario
-    const concessionariConRating = await Promise.all(
-      (concessionari || []).map(async (c) => {
-        const { data: recensioni } = await supabase
-          .from('recensioni_concessionari')
-          .select('voto')
-          .eq('concessionario_id', c.concessionari.id)
-          .eq('status', 'approved')
-        
-        const numeroRecensioni = recensioni?.length || 0
-        const ratingMedio = numeroRecensioni > 0
-          ? recensioni.reduce((sum: number, r: any) => sum + r.voto, 0) / numeroRecensioni
-          : 0
-        
+
+    // Rating: 1 query totale (evita N+1)
+    const ratingByConcessionarioId = new Map<string, { sum: number; count: number }>()
+    if (concessionarioIds.length > 0) {
+      const { data: recensioni, error: recError } = await supabase
+        .from('recensioni_concessionari')
+        .select('concessionario_id, voto')
+        .in('concessionario_id', concessionarioIds)
+        .eq('status', 'approved')
+
+      if (recError) {
+        console.error('Errore Supabase nel recupero recensioni (batch):', recError)
+      } else if (recensioni) {
+        for (const r of recensioni) {
+          const id = (r as any).concessionario_id as string
+          const voto = Number((r as any).voto) || 0
+          const curr = ratingByConcessionarioId.get(id) || { sum: 0, count: 0 }
+          curr.sum += voto
+          curr.count += 1
+          ratingByConcessionarioId.set(id, curr)
+        }
+      }
+    }
+
+    const concessionariConRating = linkSafe
+      .map((row: any) => {
+        const conc = concessionariById.get(row.concessionario_id)
+        if (!conc) return null
+
+        // Mantieni logica precedente: non filtriamo per città qui (lo fa il frontend)
+        const stats = ratingByConcessionarioId.get(conc.id)
+        const numeroRecensioni = stats?.count || 0
+        const ratingMedio = numeroRecensioni > 0 ? (stats!.sum / numeroRecensioni) : 0
+
         return {
-          ...c,
+          concessionari: conc,
+          prezzo_speciale: row.prezzo_speciale,
+          disponibile: row.disponibile,
+          quantita: row.quantita,
+          colore: row.colore,
+          promozioni: row.promozioni,
+          foto_principale: row.foto_principale,
+          note: row.note,
           rating_medio: Math.round(ratingMedio * 10) / 10,
           numero_recensioni: numeroRecensioni
         }
       })
-    )
+      .filter(Boolean) as any[]
+
+    // Estrai le città uniche dai concessionari attivi
+    const cittaDisponibili = [...new Set(concessionariConRating.map(c => c.concessionari?.citta).filter(Boolean))]
     
     // Trasforma i dati per il frontend con mappatura completa dei campi tecnici
     const motoData = {
@@ -212,7 +275,22 @@ export default defineEventHandler(async (event) => {
       garanzia: motoTrovata.garanzia,
       optional: motoTrovata.optional,
       immagineCopertina: motoTrovata.immagine_copertina,
-      immaginiGallery: motoTrovata.immagini_gallery || [],
+      // Assicurati che immaginiGallery sia sempre un array valido
+      immaginiGallery: (() => {
+        const gallery = motoTrovata.immagini_gallery
+        if (!gallery) return []
+        if (Array.isArray(gallery)) return gallery
+        // Se è una stringa, prova a parsarla come JSON
+        if (typeof gallery === 'string') {
+          try {
+            const parsed = JSON.parse(gallery)
+            return Array.isArray(parsed) ? parsed : []
+          } catch {
+            return []
+          }
+        }
+        return []
+      })(),
       isDisponibile: motoTrovata.is_disponibile,
       isPromozione: motoTrovata.is_promozione,
       link: motoTrovata.link,
@@ -241,22 +319,28 @@ export default defineEventHandler(async (event) => {
         colore: c.colore,
         promozioni: c.promozioni, // JSONB con le promozioni
         foto_principale: c.foto_principale,
-        foto_gallery: c.foto_gallery, // JSONB array con le foto
         note: c.note,
         immagineUrl: c.foto_principale || null,
         rating_medio: c.rating_medio,
         numero_recensioni: c.numero_recensioni
       }))
     }
+
+    // Salva in cache (senza cittaSelezionata specifica)
+    motoDetailCache.set(motoId, { data: { ...motoData, cittaSelezionata: null }, builtAt: Date.now() })
     
     return motoData
     
   } catch (error) {
     console.error('Errore API moto by slug:', error)
+    // Se è già un errore H3 con statusCode, propagalo
+    if ((error as any)?.statusCode) {
+      throw error
+    }
     throw createError({
       statusCode: 500,
       statusMessage: 'Errore del server durante il recupero della moto.',
-      data: error.message
+      data: (error as any)?.message
     })
   }
 })

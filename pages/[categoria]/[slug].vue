@@ -1,6 +1,7 @@
 <template>
+  <MotoDetailModal :open="isModal" :title="modalTitle" @close="handleModalClose">
     <div class="min-h-screen w-full bg-white">
-      <HeaderMenu />
+      <HeaderMenu v-if="!isModal" />
       
         <div v-if="loading" class="text-center py-12">
         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-[#90c149] mx-auto mb-4"></div>
@@ -794,6 +795,7 @@
         </div>
       </div>
     </div>
+  </MotoDetailModal>
   </template>
   
   <script setup lang="ts">
@@ -801,6 +803,7 @@
   import HeaderMenu from "@/components/HeaderMenu.vue"
   import UnifiedContactModal from "@/components/UnifiedContactModal.vue"
   import UnifiedAppointmentModal from "@/components/UnifiedAppointmentModal.vue"
+  import MotoDetailModal from "@/components/MotoDetailModal.vue"
   
   // Types
   interface Concessionario {
@@ -875,6 +878,36 @@
   const showImageModal = ref(false)
   const modalImageIndex = ref(0)
   const route = useRoute()
+  const router = useRouter()
+
+  const isModal = computed(() => route.query.modal === 'true')
+  const modalTitle = computed(() => {
+    if (!moto.value) return 'Dettaglio moto'
+    return `${moto.value.marca} ${moto.value.modello}`
+  })
+
+  const handleModalClose = () => {
+    // Torna alla pagina precedente (la lista) quando si chiude il modal
+    // Se non c'è history, naviga alla home
+    if (typeof window !== 'undefined') {
+      // Verifica se c'è una history entry precedente
+      if (window.history.length > 1) {
+        router.back()
+      } else {
+        // Se non c'è history, naviga alla home
+        router.push('/')
+      }
+    }
+  }
+
+  // Canonical sempre senza query (evita duplicati SEO)
+  const requestURL = useRequestURL()
+  const canonicalPath = computed(() => `/${String(route.params.categoria || '')}/${String(route.params.slug || '')}`)
+  const canonicalUrl = computed(() => new URL(canonicalPath.value, requestURL.origin).toString())
+
+  useHead(() => ({
+    link: [{ rel: 'canonical', href: canonicalUrl.value }]
+  }))
   const cittaSelezionata = ref<string | null>(null)
   const showPhoneNumbers = ref<Record<string, boolean>>({})
   const showContactModal = ref(false)
@@ -897,12 +930,32 @@
     }
     
     // Aggiungi immagini gallery se disponibili
-    if (moto.value?.immaginiGallery && Array.isArray(moto.value.immaginiGallery)) {
-      moto.value.immaginiGallery.forEach(img => {
-        if (img && !immagini.includes(img)) {
-          immagini.push(img)
+    // Validazione robusta: assicurati che immaginiGallery sia sempre un array
+    const immaginiGallery = moto.value?.immaginiGallery
+    if (immaginiGallery) {
+      // Se è un array, processalo
+      if (Array.isArray(immaginiGallery)) {
+        immaginiGallery.forEach(img => {
+          if (img && typeof img === 'string' && img.trim() && !immagini.includes(img)) {
+            immagini.push(img)
+          }
+        })
+      } else if (typeof immaginiGallery === 'string') {
+        // Se è una stringa, prova a parsarla come JSON
+        try {
+          const parsed = JSON.parse(immaginiGallery)
+          if (Array.isArray(parsed)) {
+            parsed.forEach(img => {
+              if (img && typeof img === 'string' && img.trim() && !immagini.includes(img)) {
+                immagini.push(img)
+              }
+            })
+          }
+        } catch (e) {
+          // Se non è JSON valido, ignora
+          console.warn('⚠️ immaginiGallery non è un array valido:', immaginiGallery)
         }
-      })
+      }
     }
     
     console.log('🖼️ Tutte le immagini calcolate:', immagini)
@@ -958,7 +1011,6 @@
   })
 
   // Funzione per gestire il cambio città
-  const router = useRouter()
   const onCityChange = () => {
     // Salva la città nel localStorage
     if (cittaSelezionata.value) {
@@ -979,7 +1031,14 @@
   const concessionariFiltrati = computed(() => {
     if (!moto.value?.concessionari) return []
     if (!cittaSelezionata.value) return moto.value.concessionari
-    return moto.value.concessionari.filter(c => c.citta === cittaSelezionata.value)
+    
+    // Normalizza la città selezionata (trim + lowercase) per confronto case-insensitive
+    const cittaNorm = cittaSelezionata.value.trim().toLowerCase()
+    
+    return moto.value.concessionari.filter(c => {
+      const cittaConcessionario = (c.citta || '').trim().toLowerCase()
+      return cittaConcessionario === cittaNorm
+    })
   })
   
   // Auto scroll

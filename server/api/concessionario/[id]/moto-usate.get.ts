@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { getConcessionarioIdFromSlugOrId } from '../../../utils/concessionarioSlug'
 
 const supabaseUrl = process.env.SUPABASE_URL || 'https://xffcrstnyfjthlaurlyx.supabase.co'
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTgwNjA4OTgsImV4cCI6MjA3MzYzNjg5OH0.ksZs9k0fYCUZ0nKvF-s8LNL3SQQbppifIbtTVxpyQUE'
@@ -24,12 +25,22 @@ const parseFoto = (foto: any): string[] => {
 
 export default defineEventHandler(async (event) => {
   try {
-    const concessionarioId = getRouterParam(event, 'id')
+    const slugOrId = getRouterParam(event, 'id')
+
+    if (!slugOrId) {
+      throw createError({
+        statusCode: 400,
+        statusMessage: 'Slug o ID concessionario richiesto.'
+      })
+    }
+
+    // Ottieni l'ID del concessionario dallo slug o ID
+    const concessionarioId = await getConcessionarioIdFromSlugOrId(supabase, slugOrId)
 
     if (!concessionarioId) {
       throw createError({
-        statusCode: 400,
-        statusMessage: 'ID concessionario richiesto.'
+        statusCode: 404,
+        statusMessage: 'Concessionario non trovato.'
       })
     }
 

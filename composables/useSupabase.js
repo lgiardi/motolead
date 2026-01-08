@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 export const useSupabase = () => {
   const config = useRuntimeConfig()
   
+  // Crea il client solo quando serve (lazy loading)
   const supabase = createClient(
     config.public.supabaseUrl,
     config.public.supabaseAnonKey

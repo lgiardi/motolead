@@ -6,7 +6,7 @@
         <div class="flex items-center">
           <NuxtLink to="/" class="flex items-center">
             <img 
-              src="https://prontomoto.it/wp-content/uploads/2025/06/Risorsa-12.svg" 
+              src="/logo_prontomoto.svg" 
               alt="ProntoMoto Logo" 
               class="h-8 w-auto"
             />
