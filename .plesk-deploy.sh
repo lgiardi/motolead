@@ -34,8 +34,10 @@ fi
 
 echo "✅ Usando: $NPM_CMD"
 
-# Rimuovi app.js se esiste (per evitare che Rollup lo processi durante il build)
+# Salva app.js in un backup temporaneo (per sicurezza)
 if [ -f "app.js" ]; then
+    echo "💾 Backup app.js esistente..."
+    cp app.js app.js.backup || true
     echo "🗑️ Rimuovo app.js esistente prima del build..."
     rm app.js
 fi
@@ -50,7 +52,15 @@ rm -rf .output || true
 
 # Build
 echo "🔨 Build applicazione..."
-$NPM_CMD run build
+if ! $NPM_CMD run build; then
+    echo "❌ ERRORE: Build fallito!"
+    # Ripristina app.js dal backup se esiste
+    if [ -f "app.js.backup" ]; then
+        echo "🔄 Ripristino app.js dal backup..."
+        cp app.js.backup app.js || true
+    fi
+    exit 1
+fi
 
 # Verifica che il build sia completo
 echo "🔍 Verifica build completato..."
@@ -76,6 +86,11 @@ if [ ! -f "deploy/app.js" ]; then
     echo "❌ ERRORE: deploy/app.js non trovato!"
     echo "📂 Contenuto directory deploy:"
     ls -la deploy/ || echo "Directory deploy non esiste"
+    # Ripristina app.js dal backup se esiste
+    if [ -f "app.js.backup" ]; then
+        echo "🔄 Ripristino app.js dal backup..."
+        cp app.js.backup app.js || true
+    fi
     exit 1
 fi
 
@@ -86,12 +101,22 @@ cp -f deploy/app.js app.js
 # Verifica che app.js sia stato copiato correttamente
 if [ ! -f "app.js" ]; then
     echo "❌ ERRORE: app.js non è stato copiato correttamente"
+    # Ripristina dal backup se esiste
+    if [ -f "app.js.backup" ]; then
+        echo "🔄 Ripristino app.js dal backup..."
+        cp app.js.backup app.js || true
+    fi
     exit 1
 fi
 
 # Verifica che app.js non sia vuoto
 if [ ! -s "app.js" ]; then
     echo "❌ ERRORE: app.js è vuoto!"
+    # Ripristina dal backup se esiste
+    if [ -f "app.js.backup" ]; then
+        echo "🔄 Ripristino app.js dal backup..."
+        cp app.js.backup app.js || true
+    fi
     exit 1
 fi
 
@@ -107,3 +132,9 @@ echo "📄 Contenuto app.js (prime 5 righe):"
 head -5 app.js
 
 echo "✅ Deploy completato con successo!"
+
+# Rimuovi backup se tutto è andato bene
+if [ -f "app.js.backup" ]; then
+    echo "🗑️ Rimuovo backup app.js..."
+    rm app.js.backup || true
+fi
