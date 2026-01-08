@@ -29,28 +29,51 @@ const possiblePaths = [
 
 for (const path of possiblePaths) {
   try {
-    if (existsSync(path) || path.startsWith('./')) {
-      console.log(`🔍 Tentativo di caricare: ${path}`)
+    // Per percorsi relativi, prova direttamente
+    if (path.startsWith('./')) {
+      serverPath = path
+      console.log(`🔍 Provo percorso relativo: ${path}`)
+      break
+    }
+    // Per percorsi assoluti, verifica che esista
+    if (existsSync(path)) {
+      console.log(`✅ Trovato server in: ${path}`)
       serverPath = path
       break
     }
   } catch (e) {
-    // Continua con il prossimo percorso
+    console.log(`❌ Percorso non valido: ${path}`)
   }
 }
 
 if (!serverPath) {
   console.error('❌ Errore: Impossibile trovare .output/server/index.mjs o index.js')
   console.error('📁 Directory corrente:', __dirname)
-  console.error('📁 Contenuto directory:', readdirSync(__dirname).join(', '))
+  try {
+    console.error('📁 Contenuto directory:', readdirSync(__dirname).join(', '))
+    if (existsSync(resolve(__dirname, '.output'))) {
+      console.error('📁 Contenuto .output:', readdirSync(resolve(__dirname, '.output')).join(', '))
+      if (existsSync(resolve(__dirname, '.output/server'))) {
+        console.error('📁 Contenuto .output/server:', readdirSync(resolve(__dirname, '.output/server')).join(', '))
+      }
+    }
+  } catch (e) {
+    console.error('Errore nel leggere directory:', e.message)
+  }
   process.exit(1)
 }
 
-console.log(`✅ Trovato server in: ${serverPath}`)
+console.log(`✅ Userò il percorso: ${serverPath}`)
 
 // Importa e avvia il server
 try {
-  const { createServer } = await import(serverPath)
+  const serverModule = await import(serverPath)
+  const createServer = serverModule.createServer || serverModule.default?.createServer || serverModule.default
+  
+  if (!createServer) {
+    throw new Error('createServer non trovato nel modulo server')
+  }
+  
   const server = createServer()
   
   server.listen(port, host, () => {
