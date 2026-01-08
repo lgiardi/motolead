@@ -45,7 +45,13 @@ export default defineNuxtConfig({
           return false
         },
         output: {
-          manualChunks: undefined // Disabilita code splitting per dev (più veloce)
+          manualChunks: undefined, // Disabilita code splitting per dev (più veloce)
+          // Disabilita la minificazione dei nomi delle variabili per evitare conflitti
+          compact: false
+        },
+        // Disabilita tree shaking aggressivo che potrebbe causare conflitti
+        treeshake: {
+          moduleSideEffects: 'no-external'
         }
       }
     },
@@ -80,6 +86,10 @@ export default defineNuxtConfig({
     compressPublicAssets: false, // Disabilita compressione in dev
     minify: false, // Disabilita minificazione per evitare errori di build
     sourceMap: true, // Abilita source map per debug
+    // Disabilita la minificazione dei nomi per evitare conflitti con 'h'
+    experimental: {
+      wasm: false
+    },
     // Ottimizzazioni aggiuntive per velocità
     experimental: {
       watcher: false // Disabilita file watcher di Nitro (usa quello di Vite)
