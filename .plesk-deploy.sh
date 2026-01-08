@@ -44,10 +44,20 @@ echo "🔨 Build applicazione..."
 $NPM_CMD run build
 
 # Copia app.js DOPO il build
+echo "📄 Verifica deploy/app.js..."
 if [ -f "deploy/app.js" ]; then
-    echo "📄 Copia app.js..."
+    echo "✅ deploy/app.js trovato, copio in root..."
     cp deploy/app.js app.js
-    echo "✅ Deploy completato!"
+    if [ -f "app.js" ]; then
+        echo "✅ app.js copiato con successo!"
+        echo "✅ Deploy completato!"
+    else
+        echo "❌ Errore: app.js non è stato copiato correttamente"
+        exit 1
+    fi
 else
-    echo "⚠️ deploy/app.js non trovato"
+    echo "❌ ERRORE: deploy/app.js non trovato!"
+    echo "📂 Contenuto directory deploy:"
+    ls -la deploy/ || echo "Directory deploy non esiste"
+    exit 1
 fi
