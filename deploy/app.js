@@ -1,8 +1,8 @@
 // Entry point per Plesk Node.js
-// Questo file viene eseguito da Plesk quando avvia l'applicazione
-// NOTA: Questo file viene copiato nella root dopo il build dallo script .plesk-deploy.sh
+// Questo file viene copiato nella root dopo il build dallo script .plesk-deploy.sh
+// Usa l'entrypoint Nitro generato da Nuxt (.mjs)
 
-import { createServer } from './.output/server/index.js'
+import { createServer } from './.output/server/index.mjs'
 
 const port = process.env.PORT || 3000
 const host = process.env.HOST || '0.0.0.0'
