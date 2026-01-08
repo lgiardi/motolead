@@ -350,6 +350,36 @@ git push origin main
 3. Verifica i permessi: `chmod +x .plesk-deploy.sh`
 4. Se usi GitHub Actions, controlla i log su GitHub > Actions
 
+### Problema: Le "Deployment actions" non vengono eseguite automaticamente
+
+**Sintomo**: Il webhook fa il pull automatico, ma lo script `.plesk-deploy.sh` non viene eseguito.
+
+**Soluzione: Usa Git Hook (Alternativa)**
+
+Se le "Deployment actions" di Plesk non funzionano, puoi usare un Git hook:
+
+1. **Crea il file hook su Plesk** (via SSH o File Manager):
+   - Percorso: `/var/www/vhosts/prontomoto.it/httpdocs/.git/hooks/post-receive`
+   - Contenuto:
+     ```bash
+     #!/bin/bash
+     cd /var/www/vhosts/prontomoto.it/httpdocs || exit 1
+     echo "🔄 Git hook: post-receive attivato"
+     if [ -f ".plesk-deploy.sh" ]; then
+         bash .plesk-deploy.sh
+     fi
+     ```
+2. **Rendi il file eseguibile**:
+   ```bash
+   chmod +x /var/www/vhosts/prontomoto.it/httpdocs/.git/hooks/post-receive
+   ```
+3. **Testa il hook**:
+   - Fai un push su GitHub
+   - Il webhook farà il pull
+   - Il hook eseguirà automaticamente lo script di deploy
+
+**Nota**: Il file `.git/hooks/post-receive` non può essere committato nel repository (è nella cartella `.git`). Deve essere creato direttamente su Plesk.
+
 ## 📚 Struttura File Importanti
 
 ```
