@@ -39,9 +39,31 @@ fi
 echo "📦 Installazione dipendenze..."
 $NPM_CMD install --production=false || true
 
+# Pulisci build precedente
+echo "🧹 Pulizia build precedente..."
+rm -rf .output || true
+
 # Build
 echo "🔨 Build applicazione..."
 $NPM_CMD run build
+
+# Verifica che il build sia completo
+echo "🔍 Verifica build completato..."
+if [ ! -f ".output/server/index.mjs" ]; then
+    echo "❌ ERRORE: .output/server/index.mjs non trovato dopo il build!"
+    echo "📂 Contenuto .output/server:"
+    ls -la .output/server/ || echo "Directory .output/server non esiste"
+    exit 1
+fi
+
+# Verifica che i chunk esistano
+if [ ! -d ".output/server/chunks" ]; then
+    echo "⚠️ WARNING: .output/server/chunks non trovato, ma potrebbe essere normale"
+else
+    echo "✅ Chunks directory trovata"
+    CHUNK_COUNT=$(find .output/server/chunks -type f 2>/dev/null | wc -l)
+    echo "📊 Trovati $CHUNK_COUNT file chunk"
+fi
 
 # Copia app.js DOPO il build
 echo "📄 Verifica deploy/app.js..."

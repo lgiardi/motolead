@@ -93,10 +93,21 @@ export default defineNuxtConfig({
     }
   },
   // Ottimizzazioni per il server
-  nitro: {
+      nitro: {
     compressPublicAssets: false, // Disabilita compressione in dev
     minify: false, // Disabilita minificazione per evitare errori di build
     sourceMap: true, // Abilita source map per debug
+    // Assicura che tutti i chunk vengano generati correttamente
+    experimental: {
+      wasm: false
+    },
+    rollup: {
+      output: {
+        // Mantieni i nomi dei file prevedibili
+        chunkFileNames: 'chunks/[name]-[hash].mjs',
+        entryFileNames: '[name].mjs'
+      }
+    },
     // Disabilita la minificazione dei nomi per evitare conflitti con 'h'
     experimental: {
       wasm: false
