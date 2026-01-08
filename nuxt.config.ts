@@ -97,24 +97,18 @@ export default defineNuxtConfig({
     compressPublicAssets: false, // Disabilita compressione in dev
     minify: false, // Disabilita minificazione per evitare errori di build
     sourceMap: true, // Abilita source map per debug
-    // Assicura che tutti i chunk vengano generati correttamente
+    // Configurazione experimental
     experimental: {
-      wasm: false
+      wasm: false,
+      watcher: false // Disabilita file watcher di Nitro (usa quello di Vite)
     },
+    // Assicura che tutti i chunk vengano generati correttamente
     rollup: {
       output: {
         // Mantieni i nomi dei file prevedibili
         chunkFileNames: 'chunks/[name]-[hash].mjs',
         entryFileNames: '[name].mjs'
       }
-    },
-    // Disabilita la minificazione dei nomi per evitare conflitti con 'h'
-    experimental: {
-      wasm: false
-    },
-    // Ottimizzazioni aggiuntive per velocità
-    experimental: {
-      watcher: false // Disabilita file watcher di Nitro (usa quello di Vite)
     },
     // Escludi file dal watching
     ignore: [
