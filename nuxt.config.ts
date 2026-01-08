@@ -23,10 +23,16 @@ export default defineNuxtConfig({
   vite: {
     optimizeDeps: {
       include: ['@supabase/supabase-js'], // Pre-carica Supabase
-      exclude: ['@nuxtjs/supabase', 'app.js'], // Escludi il modulo Nuxt Supabase e app.js
+      exclude: ['@nuxtjs/supabase', 'app.js', './app.js', '/app.js'], // Escludi il modulo Nuxt Supabase e app.js
       force: false, // Non forzare re-ottimizzazione ad ogni avvio
       esbuildOptions: {
         target: 'esnext' // Usa target moderno per velocità
+      }
+    },
+    // Escludi app.js completamente da Vite
+    resolve: {
+      alias: {
+        // Non processare app.js
       }
     },
     // Ottimizzazioni per velocità
@@ -39,11 +45,11 @@ export default defineNuxtConfig({
       rollupOptions: {
         external: (id) => {
           // Escludi app.js e qualsiasi file che contiene app.js
-          if (id && (id.includes('app.js') || id === 'app.js' || id.endsWith('/app.js'))) {
+          if (id && (id.includes('app.js') || id === 'app.js' || id.endsWith('/app.js') || id.includes('\\app.js'))) {
             return true
           }
           // Escludi anche .output durante il build (non esiste ancora)
-          if (id && (id.includes('.output') || id.includes('/.output/'))) {
+          if (id && (id.includes('.output') || id.includes('/.output/') || id.includes('\\.output\\'))) {
             return true
           }
           return false
