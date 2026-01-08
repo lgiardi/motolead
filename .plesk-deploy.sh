@@ -29,6 +29,12 @@ fi
 
 echo "✅ Usando: $NPM_CMD"
 
+# Rimuovi app.js se esiste (per evitare che Rollup lo processi durante il build)
+if [ -f "app.js" ]; then
+    echo "🗑️ Rimuovo app.js esistente prima del build..."
+    rm app.js
+fi
+
 # Installa dipendenze
 echo "📦 Installazione dipendenze..."
 $NPM_CMD install --production=false || true
@@ -37,7 +43,7 @@ $NPM_CMD install --production=false || true
 echo "🔨 Build applicazione..."
 $NPM_CMD run build
 
-# Copia app.js
+# Copia app.js DOPO il build
 if [ -f "deploy/app.js" ]; then
     echo "📄 Copia app.js..."
     cp deploy/app.js app.js
