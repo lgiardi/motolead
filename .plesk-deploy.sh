@@ -62,6 +62,11 @@ find_pnpm() {
         echo "/opt/plesk/node/current/bin/pnpm"
     elif [ -f "$HOME/.local/share/pnpm/pnpm" ]; then
         echo "$HOME/.local/share/pnpm/pnpm"
+    elif [ -f "./node_modules/.bin/pnpm" ]; then
+        # pnpm installato localmente nel progetto
+        echo "./node_modules/.bin/pnpm"
+    elif [ -f "node_modules/.bin/pnpm" ]; then
+        echo "node_modules/.bin/pnpm"
     else
         # Cerca pnpm nel PATH di node se node è disponibile
         if command -v node &> /dev/null; then
@@ -70,7 +75,12 @@ find_pnpm() {
             if [ -f "$PNPM_PATH" ]; then
                 echo "$PNPM_PATH"
             else
-                echo ""
+                # Ultimo tentativo: usa npx pnpm
+                if command -v npx &> /dev/null; then
+                    echo "npx pnpm"
+                else
+                    echo ""
+                fi
             fi
         else
             echo ""
@@ -84,12 +94,18 @@ NPM_PATH=$(find_npm)
 
 if [ -n "$PNPM_PATH" ]; then
     PM="pnpm"
-    PM_CMD="$PNPM_PATH"
+    # Se è npx, usa direttamente npx pnpm
+    if [ "$PNPM_PATH" = "npx pnpm" ]; then
+        PM_CMD="npx pnpm"
+    else
+        PM_CMD="$PNPM_PATH"
+    fi
     echo -e "${GREEN}✅ Trovato pnpm: $PM_CMD${NC}"
 elif [ -n "$NPM_PATH" ]; then
     PM="npm"
     PM_CMD="$NPM_PATH"
     echo -e "${GREEN}✅ Trovato npm: $PM_CMD${NC}"
+    echo -e "${YELLOW}💡 Suggerimento: pnpm è più veloce. Per installarlo: npm install pnpm (locale) o npm install -g pnpm (globale)${NC}"
 else
     echo -e "${RED}❌ Errore: né pnpm né npm sono stati trovati.${NC}"
     echo -e "${YELLOW}💡 Verifica che Node.js sia installato e configurato correttamente su Plesk.${NC}"

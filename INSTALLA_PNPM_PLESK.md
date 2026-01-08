@@ -1,29 +1,53 @@
 # 🚀 Come Installare pnpm su Plesk
 
-## Metodo 1: Tramite "Run Node.js commands" (Consigliato)
+## Metodo 1: Installazione Locale (CONSIGLIATO se l'installazione globale fallisce)
 
-1. **Vai su Node.js** > **"Run Node.js commands"** (tab in alto)
-2. **Esegui questo comando** per installare pnpm globalmente:
+Se `npm install -g pnpm` fallisce con errori di permessi, installa pnpm localmente nel progetto:
+
+1. **Vai su Node.js** > **"Run Node.js commands"**
+2. **Vai nella directory del progetto**:
 
 ```bash
-npm install -g pnpm
+cd /httpdocs
 ```
 
-3. **Verifica l'installazione**:
+3. **Installa pnpm localmente**:
+
+```bash
+npm install pnpm
+```
+
+4. **Usa pnpm tramite npx** (lo script è già configurato per questo):
+
+```bash
+npx pnpm install
+npx pnpm run build
+```
+
+💡 **Nota**: Lo script `.plesk-deploy.sh` è già configurato per cercare pnpm in vari modi, incluso tramite npx.
+
+## Metodo 1b: Installazione Globale (se hai permessi)
+
+1. **Vai su Node.js** > **"Run Node.js commands"** (tab in alto)
+2. **Prova con sudo** (se disponibile):
+
+```bash
+sudo npm install -g pnpm
+```
+
+3. **Oppure prova con il flag --prefix**:
+
+```bash
+npm install -g pnpm --prefix /usr/local
+```
+
+4. **Verifica l'installazione**:
 
 ```bash
 pnpm --version
 ```
 
 Dovresti vedere un numero di versione (es: `9.0.0`)
-
-4. **Torna alla tab "Dashboard"**
-5. **Aggiorna il Package Manager**:
-   - Clicca sul menu a tendina accanto a "Package Manager"
-   - Se `pnpm` non appare, prova a:
-     - Cliccare "Restart App"
-     - Ricaricare la pagina
-     - Se ancora non appare, usa il **Metodo 2**
 
 ## Metodo 2: Usando Corepack (Node.js 16.10+)
 
