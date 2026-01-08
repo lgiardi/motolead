@@ -124,6 +124,13 @@ echo -e "${YELLOW}🔨 Build dell'applicazione...${NC}"
 # Build dell'applicazione Nuxt
 $PM_CMD run build
 
+# Copia app.js nella root dopo il build (se esiste in deploy/)
+if [ -f "deploy/app.js" ]; then
+    echo -e "${YELLOW}📋 Copio app.js nella root...${NC}"
+    cp deploy/app.js app.js
+    echo -e "${GREEN}✅ app.js copiato con successo!${NC}"
+fi
+
 echo -e "${GREEN}✅ Build completato con successo!${NC}"
 echo -e "${YELLOW}💡 Ricorda di riavviare l'applicazione da Plesk se necessario.${NC}"
 
