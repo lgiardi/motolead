@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen w-full bg-white font-sans text-black">
+  <div class="min-h-screen w-full bg-white font-sans text-black flex flex-col">
     <!-- Header Menu -->
     <HeaderMenu />
     
