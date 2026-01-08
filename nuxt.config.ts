@@ -37,6 +37,7 @@ export default defineNuxtConfig({
     build: {
       minify: 'esbuild', // Usa esbuild per minificazione più veloce
       rollupOptions: {
+        external: ['app.js'], // Escludi app.js dal bundle
         output: {
           manualChunks: undefined // Disabilita code splitting per dev (più veloce)
         }
@@ -55,7 +56,8 @@ export default defineNuxtConfig({
           '**/public/uploads/**',
           '**/docs/**',
           '**/migrations/**',
-          '**/data/imports/**'
+          '**/data/imports/**',
+          '**/app.js' // Escludi app.js dal watching (è solo per Plesk)
         ],
         // Usa polling solo se necessario (più lento ma più affidabile)
         usePolling: false
@@ -83,7 +85,8 @@ export default defineNuxtConfig({
       '**/.git/**',
       '**/docs/**',
       '**/migrations/**',
-      '**/data/imports/**'
+      '**/data/imports/**',
+      '**/app.js' // Escludi app.js dal build (è solo per Plesk)
     ]
   },
   runtimeConfig: {
