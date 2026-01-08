@@ -21,10 +21,10 @@ console.log(`📦 Ambiente: ${process.env.NODE_ENV || 'production'}`)
 // Prova diversi percorsi per trovare .output/server/index.mjs
 let serverPath = null
 const possiblePaths = [
-  resolve(__dirname, '.output/server/index.mjs'),
-  resolve(__dirname, '.output/server/index.js'),
   './.output/server/index.mjs',
-  './.output/server/index.js'
+  './.output/server/index.js',
+  resolve(__dirname, '.output/server/index.mjs'),
+  resolve(__dirname, '.output/server/index.js')
 ]
 
 for (const path of possiblePaths) {
@@ -65,47 +65,48 @@ if (!serverPath) {
 
 console.log(`✅ Userò il percorso: ${serverPath}`)
 
-// Importa e avvia il server
-try {
-  const serverModule = await import(serverPath)
-  const createServer = serverModule.createServer || serverModule.default?.createServer || serverModule.default
-  
-  if (!createServer) {
-    throw new Error('createServer non trovato nel modulo server')
-  }
-  
-  const server = createServer()
-  
-  server.listen(port, host, () => {
-    console.log(`✅ Server ProntoMoto avviato con successo su http://${host}:${port}`)
-  })
+// Importa e avvia il server - usa import() dinamico invece di await top-level
+import(serverPath)
+  .then((serverModule) => {
+    const createServer = serverModule.createServer || serverModule.default?.createServer || serverModule.default
+    
+    if (!createServer) {
+      throw new Error('createServer non trovato nel modulo server')
+    }
+    
+    const server = createServer()
+    
+    server.listen(port, host, () => {
+      console.log(`✅ Server ProntoMoto avviato con successo su http://${host}:${port}`)
+    })
 
-  // Gestione errori
-  server.on('error', (error) => {
-    console.error('❌ Errore nel server:', error)
+    // Gestione errori
+    server.on('error', (error) => {
+      console.error('❌ Errore nel server:', error)
+      console.error('Stack:', error.stack)
+      process.exit(1)
+    })
+
+    // Gestione shutdown graceful
+    process.on('SIGTERM', () => {
+      console.log('🛑 SIGTERM ricevuto, chiusura graceful del server...')
+      server.close(() => {
+        console.log('✅ Server chiuso correttamente')
+        process.exit(0)
+      })
+    })
+
+    process.on('SIGINT', () => {
+      console.log('🛑 SIGINT ricevuto, chiusura graceful del server...')
+      server.close(() => {
+        console.log('✅ Server chiuso correttamente')
+        process.exit(0)
+      })
+    })
+  })
+  .catch((error) => {
+    console.error('❌ Errore durante l\'importazione del server:', error)
     console.error('Stack:', error.stack)
+    console.error('Percorso tentato:', serverPath)
     process.exit(1)
   })
-
-  // Gestione shutdown graceful
-  process.on('SIGTERM', () => {
-    console.log('🛑 SIGTERM ricevuto, chiusura graceful del server...')
-    server.close(() => {
-      console.log('✅ Server chiuso correttamente')
-      process.exit(0)
-    })
-  })
-
-  process.on('SIGINT', () => {
-    console.log('🛑 SIGINT ricevuto, chiusura graceful del server...')
-    server.close(() => {
-      console.log('✅ Server chiuso correttamente')
-      process.exit(0)
-    })
-  })
-} catch (error) {
-  console.error('❌ Errore durante l\'importazione del server:', error)
-  console.error('Stack:', error.stack)
-  console.error('Percorso tentato:', serverPath)
-  process.exit(1)
-}
