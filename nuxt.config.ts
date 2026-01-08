@@ -23,7 +23,7 @@ export default defineNuxtConfig({
   vite: {
     optimizeDeps: {
       include: ['@supabase/supabase-js'], // Pre-carica Supabase
-      exclude: ['@nuxtjs/supabase'], // Escludi il modulo Nuxt Supabase dal pre-caricamento
+      exclude: ['@nuxtjs/supabase', 'app.js'], // Escludi il modulo Nuxt Supabase e app.js
       force: false, // Non forzare re-ottimizzazione ad ogni avvio
       esbuildOptions: {
         target: 'esnext' // Usa target moderno per velocità
@@ -37,7 +37,20 @@ export default defineNuxtConfig({
     build: {
       minify: 'esbuild', // Usa esbuild per minificazione più veloce
       rollupOptions: {
-        external: ['app.js'], // Escludi app.js dal bundle
+        external: (id) => {
+          // Escludi app.js e qualsiasi file che inizia con ./app.js o contiene app.js
+          if (id.includes('app.js') || id === 'app.js' || id.endsWith('/app.js') || id.includes('/app.js')) {
+            return true
+          }
+          return false
+        },
+        // Escludi app.js dall'input
+        input: (id) => {
+          if (id && id.includes('app.js')) {
+            return false
+          }
+          return true
+        },
         output: {
           manualChunks: undefined // Disabilita code splitting per dev (più veloce)
         }
