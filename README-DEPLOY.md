@@ -111,8 +111,13 @@ NODE_ENV=production
 
 ### 2.4 Configura il Package Manager
 
-1. **Package Manager**: Seleziona `pnpm` (se disponibile) o `npm`
-2. Se `pnpm` non è disponibile, Plesk userà `npm` automaticamente
+1. **Package Manager**: Seleziona `pnpm` (consigliato - più veloce) o `npm`
+2. Se `pnpm` non è disponibile, devi installarlo:
+   - Vai su **"Run Node.js commands"**
+   - Esegui: `npm install -g pnpm`
+   - Oppure: `corepack enable` (se Node.js 16.10+)
+   - Poi seleziona `pnpm` come Package Manager
+3. Lo script `.plesk-deploy.sh` preferisce automaticamente `pnpm` se disponibile
 
 ### 2.5 Document Root (Opzionale ma Consigliato)
 
@@ -128,22 +133,41 @@ NODE_ENV=production
 1. Vai su **Git** > **prontomoto**
 2. Clicca su **"Pull"** per scaricare il codice iniziale
 
-### 3.2 Esegui il Build Manuale (Prima Volta)
+### 3.2 Installa pnpm (se non disponibile)
 
-1. Vai su **Node.js**
-2. Clicca su **"Run Node.js commands"**
-3. Esegui questi comandi uno alla volta:
+1. Vai su **Node.js** > **"Run Node.js commands"**
+2. Esegui questo comando per installare pnpm globalmente:
+
+```bash
+npm install -g pnpm
+```
+
+Oppure, se Node.js è 16.10+:
+```bash
+corepack enable
+corepack prepare pnpm@latest --activate
+```
+
+3. Verifica l'installazione:
+```bash
+pnpm --version
+```
+
+### 3.3 Esegui il Build Manuale (Prima Volta)
+
+1. Vai su **Node.js** > **"Run Node.js commands"**
+2. Esegui questi comandi uno alla volta:
 
 ```bash
 cd /httpdocs
 pnpm install
-# oppure: npm install
 ```
 
 ```bash
 pnpm run build
-# oppure: npm run build
 ```
+
+💡 **Nota**: Lo script `.plesk-deploy.sh` preferisce automaticamente `pnpm` se disponibile, altrimenti usa `npm`.
 
 ### 3.3 Riavvia l'Applicazione
 

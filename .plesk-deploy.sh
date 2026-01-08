@@ -51,10 +51,30 @@ find_npm() {
 
 # Funzione per trovare pnpm
 find_pnpm() {
+    # Prova vari percorsi comuni per pnpm
     if command -v pnpm &> /dev/null; then
         which pnpm
+    elif [ -f "/usr/local/bin/pnpm" ]; then
+        echo "/usr/local/bin/pnpm"
+    elif [ -f "/usr/bin/pnpm" ]; then
+        echo "/usr/bin/pnpm"
+    elif [ -f "/opt/plesk/node/current/bin/pnpm" ]; then
+        echo "/opt/plesk/node/current/bin/pnpm"
+    elif [ -f "$HOME/.local/share/pnpm/pnpm" ]; then
+        echo "$HOME/.local/share/pnpm/pnpm"
     else
-        echo ""
+        # Cerca pnpm nel PATH di node se node è disponibile
+        if command -v node &> /dev/null; then
+            NODE_PATH=$(which node)
+            PNPM_PATH=$(dirname "$NODE_PATH")/pnpm
+            if [ -f "$PNPM_PATH" ]; then
+                echo "$PNPM_PATH"
+            else
+                echo ""
+            fi
+        else
+            echo ""
+        fi
     fi
 }
 
