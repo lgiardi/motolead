@@ -1,18 +1,28 @@
 ﻿#!/bin/bash
 # Git hook per eseguire deploy automatico dopo ogni pull
-# Questo file va copiato su Plesk in: /var/www/vhosts/prontomoto.it/httpdocs/.git/hooks/post-receive
+# Questo file va copiato su Plesk in: git/prontomoto_plesk/hooks/post-receive
 
+# Vai nella directory httpdocs dove si trova il codice
 cd /var/www/vhosts/prontomoto.it/httpdocs || exit 1
 
-echo "ðŸ”„ Git hook: post-receive attivato"
-echo "ðŸ“… Data: $(date)"
-echo "ðŸ“‚ Directory: $(pwd)"
+# Log in un file per debug
+LOG_FILE="/var/www/vhosts/prontomoto.it/httpdocs/deploy.log"
+echo "========================================" >> "$LOG_FILE"
+echo "🔄 Git hook: post-receive attivato" >> "$LOG_FILE"
+echo "📅 Data: $(date)" >> "$LOG_FILE"
+echo "📂 Directory: $(pwd)" >> "$LOG_FILE"
 
 # Esegui lo script di deploy
 if [ -f ".plesk-deploy.sh" ]; then
-    echo "ðŸš€ Eseguo script di deploy..."
-    bash .plesk-deploy.sh
+    echo "🚀 Eseguo script di deploy..." >> "$LOG_FILE"
+    bash .plesk-deploy.sh >> "$LOG_FILE" 2>&1
+    EXIT_CODE=$?
+    if [ $EXIT_CODE -eq 0 ]; then
+        echo "✅ Deploy completato con successo!" >> "$LOG_FILE"
+    else
+        echo "❌ ERRORE: Deploy fallito con codice $EXIT_CODE" >> "$LOG_FILE"
+    fi
 else
-    echo "âŒ ERRORE: .plesk-deploy.sh non trovato!"
+    echo "❌ ERRORE: .plesk-deploy.sh non trovato in $(pwd)!" >> "$LOG_FILE"
     exit 1
 fi
