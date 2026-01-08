@@ -4,7 +4,7 @@
 
 import { fileURLToPath } from 'url'
 import { dirname, resolve } from 'path'
-import { existsSync } from 'fs'
+import { existsSync, readdirSync } from 'fs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -42,8 +42,7 @@ for (const path of possiblePaths) {
 if (!serverPath) {
   console.error('❌ Errore: Impossibile trovare .output/server/index.mjs o index.js')
   console.error('📁 Directory corrente:', __dirname)
-  const fs = await import('fs')
-  console.error('📁 Contenuto directory:', fs.readdirSync(__dirname).join(', '))
+  console.error('📁 Contenuto directory:', readdirSync(__dirname).join(', '))
   process.exit(1)
 }
 
