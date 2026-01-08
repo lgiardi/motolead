@@ -1,17 +1,16 @@
 <template>
   <header class="bg-white border-b border-gray-200">
     <div class="w-full px-4 sm:px-6 lg:px-8">
-      <div class="flex justify-between items-center min-h-16 py-2">
+      <div class="flex justify-between items-center h-16">
         <!-- Logo con link alla home -->
-        <div class="flex flex-col items-start">
+        <div class="flex items-center">
           <NuxtLink to="/" class="flex items-center">
           <img 
-            src="/logo_prontomoto.svg" 
+            src="/logo_prontomoto_test.svg" 
             alt="ProntoMoto Logo" 
             class="h-10 w-auto"
           />
           </NuxtLink>
-          <span class="text-sm font-bold text-red-600 mt-1">LUCA</span>
         </div>
 
         <!-- Menu Navigation -->

@@ -6,7 +6,7 @@
         <div class="flex items-center">
           <NuxtLink to="/" class="flex items-center">
             <img 
-              src="/logo_prontomoto.svg" 
+              src="/logo_prontomoto_test.svg" 
               alt="ProntoMoto Logo" 
               class="h-8 w-auto"
             />
