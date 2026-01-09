@@ -1,6 +1,7 @@
 #!/bin/bash
 
 # Script di deploy automatico per Plesk
+# NOTA: Eseguito in ambiente chroot, la directory corrente è già httpdocs
 set -e
 
 # Abilita logging dettagliato
@@ -9,6 +10,8 @@ set -x
 echo "🚀 Deploy ProntoMoto..."
 echo "📅 Data: $(date)"
 echo "📂 Directory corrente: $(pwd)"
+
+# In ambiente chroot, siamo già in httpdocs, non serve cambiare directory
 
 # PATH Node.js
 export PATH="/opt/plesk/node/22/bin:/opt/plesk/node/24/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
