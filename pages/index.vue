@@ -5,7 +5,7 @@
     
     
     <!-- Main Content -->
-    <div class="w-full px-5 py-4">
+    <div class="w-full px-5 py-4 flex-grow">
       <div class="w-full">
         
         <!-- Filtri -->
