@@ -1,143 +1,71 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-# Script di deploy automatico per Plesk
-# NOTA: Eseguito in ambiente chroot, la directory corrente è già httpdocs
-set -e
+echo "=============================="
+echo " PLESK DEPLOY START"
+echo "=============================="
 
-# Abilita logging dettagliato
-set -x
+# 1) Vai nella cartella dell'app (dove sta questo script)
+APP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$APP_ROOT"
 
-echo "🚀 Deploy ProntoMoto..."
-echo "📅 Data: $(date)"
-echo "📂 Directory corrente: $(pwd)"
+echo "[info] APP_ROOT: $APP_ROOT"
+echo "[info] user: $(whoami)"
+echo "[info] node: $(node -v || true)"
+echo "[info] npm : $(npm -v  || true)"
+echo
 
-# In ambiente chroot, siamo già in httpdocs, non serve cambiare directory
-
-# PATH Node.js
-export PATH="/opt/plesk/node/22/bin:/opt/plesk/node/24/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
-
-# Verifica package.json
-if [ ! -f "package.json" ]; then
-    echo "❌ package.json non trovato"
-    exit 1
-fi
-
-# Trova npm
-NPM_CMD=""
-if command -v npm &> /dev/null; then
-    NPM_CMD="npm"
-elif [ -f "/opt/plesk/node/22/bin/npm" ]; then
-    NPM_CMD="/opt/plesk/node/22/bin/npm"
-elif [ -f "/opt/plesk/node/24/bin/npm" ]; then
-    NPM_CMD="/opt/plesk/node/24/bin/npm"
+# 2) Install dipendenze (preferisci npm ci se esiste package-lock.json)
+if [[ -f package-lock.json ]]; then
+  echo "[step] npm ci"
+  npm ci
 else
-    echo "❌ npm non trovato"
-    exit 1
+  echo "[step] npm install"
+  npm install
 fi
 
-echo "✅ Usando: $NPM_CMD"
+echo
 
-# Salva app.js in un backup temporaneo (per sicurezza)
-if [ -f "app.js" ]; then
-    echo "💾 Backup app.js esistente..."
-    cp app.js app.js.backup || true
-    echo "🗑️ Rimuovo app.js esistente prima del build..."
-    rm app.js
-fi
-
-# Installa dipendenze
-echo "📦 Installazione dipendenze..."
-$NPM_CMD install --production=false || true
-
-# Pulisci build precedente
-echo "🧹 Pulizia build precedente..."
-rm -rf .output || true
-
-# Build
-echo "🔨 Build applicazione..."
-if ! $NPM_CMD run build; then
-    echo "❌ ERRORE: Build fallito!"
-    # Ripristina app.js dal backup se esiste
-    if [ -f "app.js.backup" ]; then
-        echo "🔄 Ripristino app.js dal backup..."
-        cp app.js.backup app.js || true
-    fi
-    exit 1
-fi
-
-# Verifica che il build sia completo
-echo "🔍 Verifica build completato..."
-if [ ! -f ".output/server/index.mjs" ]; then
-    echo "❌ ERRORE: .output/server/index.mjs non trovato dopo il build!"
-    echo "📂 Contenuto .output/server:"
-    ls -la .output/server/ || echo "Directory .output/server non esiste"
-    exit 1
-fi
-
-# Verifica che i chunk esistano
-if [ ! -d ".output/server/chunks" ]; then
-    echo "⚠️ WARNING: .output/server/chunks non trovato, ma potrebbe essere normale"
+# 3) Build (se esiste lo script build)
+if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts.build ? 0 : 1)"; then
+  echo "[step] npm run build"
+  npm run build
 else
-    echo "✅ Chunks directory trovata"
-    CHUNK_COUNT=$(find .output/server/chunks -type f 2>/dev/null | wc -l)
-    echo "📊 Trovati $CHUNK_COUNT file chunk"
+  echo "[warn] Nessuno script 'build' trovato in package.json -> salto build"
 fi
 
-# Copia app.js DOPO il build
-echo "📄 Verifica deploy/app.js..."
-if [ ! -f "deploy/app.js" ]; then
-    echo "❌ ERRORE: deploy/app.js non trovato!"
-    echo "📂 Contenuto directory deploy:"
-    ls -la deploy/ || echo "Directory deploy non esiste"
-    # Ripristina app.js dal backup se esiste
-    if [ -f "app.js.backup" ]; then
-        echo "🔄 Ripristino app.js dal backup..."
-        cp app.js.backup app.js || true
-    fi
-    exit 1
+echo
+
+# 4) Ricrea app.js in modo SICURO (atomico) da deploy/app.js
+SOURCE_APP="$APP_ROOT/deploy/app.js"
+TARGET_APP="$APP_ROOT/app.js"
+
+echo "[step] Update startup file (app.js) atomico"
+
+if [[ ! -f "$SOURCE_APP" ]]; then
+  echo "[ERROR] File sorgente non trovato: $SOURCE_APP"
+  echo "        Controlla che la build generi deploy/app.js oppure aggiorna SOURCE_APP nel deploy script."
+  echo "        Contenuto cartella deploy/:"
+  ls -la "$APP_ROOT/deploy" || true
+  exit 1
 fi
 
-echo "✅ deploy/app.js trovato, copio in root..."
-# Usa cp con -f per forzare la copia anche se esiste già
-cp -f deploy/app.js app.js
+# Copia in un file temporaneo, verifica non vuoto, poi sostituisci con mv (atomico)
+cp -f "$SOURCE_APP" "$TARGET_APP.new"
+test -s "$TARGET_APP.new"
+mv -f "$TARGET_APP.new" "$TARGET_APP"
 
-# Verifica che app.js sia stato copiato correttamente
-if [ ! -f "app.js" ]; then
-    echo "❌ ERRORE: app.js non è stato copiato correttamente"
-    # Ripristina dal backup se esiste
-    if [ -f "app.js.backup" ]; then
-        echo "🔄 Ripristino app.js dal backup..."
-        cp app.js.backup app.js || true
-    fi
-    exit 1
-fi
+echo "[ok] app.js aggiornato senza mai essere 'mancante'"
 
-# Verifica che app.js non sia vuoto
-if [ ! -s "app.js" ]; then
-    echo "❌ ERRORE: app.js è vuoto!"
-    # Ripristina dal backup se esiste
-    if [ -f "app.js.backup" ]; then
-        echo "🔄 Ripristino app.js dal backup..."
-        cp app.js.backup app.js || true
-    fi
-    exit 1
-fi
+echo
 
-# Verifica permessi (deve essere eseguibile)
-chmod +x app.js || true
+# 5) (Opzionale ma utile) trigger restart Passenger/Plesk se supportato
+# Plesk spesso usa Passenger per Node: toccare tmp/restart.txt forza un restart.
+echo "[step] Trigger restart (se Passenger attivo)"
+mkdir -p "$APP_ROOT/tmp"
+touch "$APP_ROOT/tmp/restart.txt" || true
 
-echo "✅ app.js copiato con successo!"
-echo "📊 Dettagli app.js:"
-ls -lh app.js
-
-# Verifica contenuto app.js (prime righe)
-echo "📄 Contenuto app.js (prime 5 righe):"
-head -5 app.js
-
-echo "✅ Deploy completato con successo!"
-
-# Rimuovi backup se tutto è andato bene
-if [ -f "app.js.backup" ]; then
-    echo "🗑️ Rimuovo backup app.js..."
-    rm app.js.backup || true
-fi
+echo
+echo "=============================="
+echo " PLESK DEPLOY DONE ✅"
+echo "=============================="
