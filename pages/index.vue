@@ -284,7 +284,9 @@
         </div>
     </div>
     </div>
-
+    
+    <!-- Footer -->
+    <FooterMenu />
   </div>
 </template>
 
