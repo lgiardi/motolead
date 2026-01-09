@@ -1,4 +1,4 @@
-﻿#!/bin/bash
+#!/bin/bash
 # Git hook per eseguire deploy automatico dopo ogni pull
 # Questo file va copiato su Plesk in: git/prontomoto_plesk/hooks/post-receive
 
