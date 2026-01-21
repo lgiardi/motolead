@@ -398,6 +398,7 @@ const statsMotos = ref({
   marche: [],
   modelli: [],
   allestimenti: [],
+  provincia: [],
   citta: []
 })
 
@@ -528,6 +529,7 @@ const calculateStats = () => {
     marche: Object.entries(marche).map(([name, count]) => ({ name, count })),
     modelli: Object.entries(modelli).map(([name, count]) => ({ name, count })),
     allestimenti: Object.entries(allestimenti).map(([name, count]) => ({ name, count })),
+    provincia: [], // Non necessario per questa pagina (filtro già per concessionario)
     citta: [] // Non necessario per questa pagina
   }
 }
@@ -578,17 +580,22 @@ onMounted(async () => {
     const concessionarioId = concessionarioData.id
     
     // Popola i dati del concessionario nelle moto
-    const motosData = await $fetch(`/api/concessionario/${slugOrId}/motos`)
-    motosNuove.value = motosData.map((m: any) => ({
-      ...m,
-      concessionari: [{
-        id: concessionarioId,
-        _id: concessionarioId,
-        nome: concessionarioData.nome,
-        citta: concessionarioData.citta,
-        provincia: concessionarioData.provincia
-      }]
-    }))
+    try {
+      const motosData = await $fetch(`/api/concessionario/${slugOrId}/motos`)
+      motosNuove.value = motosData.map((m: any) => ({
+        ...m,
+        concessionari: [{
+          id: concessionarioId,
+          _id: concessionarioId,
+          nome: concessionarioData.nome,
+          citta: concessionarioData.citta,
+          provincia: concessionarioData.provincia
+        }]
+      }))
+    } catch (e) {
+      console.warn('Nessuna moto nuova trovata:', e)
+      motosNuove.value = []
+    }
     
     // Carica moto usate
     try {

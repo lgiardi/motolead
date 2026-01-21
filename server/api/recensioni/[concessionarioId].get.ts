@@ -16,32 +16,14 @@ export default defineEventHandler(async (event) => {
       })
     }
 
-    // Recupera le recensioni approvate per questo concessionario
-    const { data: recensioni, error } = await supabase
-      .from('recensioni_concessionari')
-      .select('*')
-      .eq('concessionario_id', concessionarioId)
-      .eq('status', 'approved')
-      .order('created_at', { ascending: false })
-
-    if (error) {
-      console.error('Errore recupero recensioni:', error)
-      throw createError({
-        statusCode: 500,
-        statusMessage: 'Errore nel recupero delle recensioni.'
-      })
-    }
-
-    // Calcola rating medio e numero recensioni
-    const numeroRecensioni = recensioni?.length || 0
-    const ratingMedio = numeroRecensioni > 0
-      ? recensioni.reduce((sum, r) => sum + r.voto, 0) / numeroRecensioni
-      : 0
-
+    // Tabella recensioni_concessionari non esiste più - usiamo solo dati Google Places
+    // Le recensioni vengono ora solo da google_places_cache tramite l'endpoint by-slug
+    // Questo endpoint restituisce sempre valori vuoti perché le recensioni sono su Google Maps
     return {
-      recensioni: recensioni || [],
-      rating_medio: Math.round(ratingMedio * 10) / 10, // Arrotonda a 1 decimale
-      numero_recensioni: numeroRecensioni
+      recensioni: [],
+      rating_medio: 0,
+      numero_recensioni: 0,
+      message: 'Le recensioni sono disponibili su Google Maps. Usa i dati da google_places_cache.'
     }
   } catch (error: any) {
     console.error('Errore API recensioni:', error)

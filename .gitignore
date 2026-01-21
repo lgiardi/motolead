@@ -17,6 +17,11 @@ logs
 .DS_Store
 .fleet
 .idea
+.vscode/
+
+# File generati da Cursor / note locali
+cursor_*.md
+cursor_*.txt
 
 # Local env files
 .env
@@ -45,3 +50,6 @@ downloaded-images/
 *.csv
 concessionari_*.json
 schema-tabella-moto.json
+# server.mjs è l'entry point principale (app.js viene creato durante il deploy su Plesk)
+# NOTA: app.js NON deve essere ignorato perché serve su Plesk dopo il deploy
+server.mjs

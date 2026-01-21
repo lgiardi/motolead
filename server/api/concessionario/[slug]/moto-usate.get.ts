@@ -60,6 +60,11 @@ export default defineEventHandler(async (event) => {
 
     const userId = concessionario.user_id
 
+    // Se user_id è null, non ci sono moto usate per questo concessionario
+    if (!userId) {
+      return []
+    }
+
     // Recupera le moto usate di questo concessionario
     // venditore_id corrisponde a user_id del concessionario
     const { data: motoUsate, error } = await supabaseService

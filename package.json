@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "nuxt build",
-    "dev": "nuxt dev",
+    "dev": "nuxt dev --port 3002",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare"
@@ -13,12 +13,12 @@
     "@nuxtjs/supabase": "^1.6.2",
     "@nuxtjs/tailwindcss": "^6.14.0",
     "@supabase/supabase-js": "^2.57.4",
+    "leaflet": "^1.9.4",
     "nodemailer": "^7.0.9",
     "nuxt": "^4.1.1",
     "zod": "^4.1.11"
   },
   "devDependencies": {
-    "baseline-browser-mapping": "^2.9.11",
     "vue": "^3.5.21"
   }
 }

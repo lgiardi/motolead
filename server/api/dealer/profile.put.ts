@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { syncMotoConcessionarioByMarche } from '../../utils/syncMotoByMarche'
 
 const supabaseUrl = process.env.SUPABASE_URL || 'https://xffcrstnyfjthlaurlyx.supabase.co'
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1ODA2MDg5OCwiZXhwIjoyMDczNjM2ODk4fQ.Kij1kL_Ja1i0zEAguZ0gooRv-YCic-THL-DDfLVubBY'
@@ -55,6 +56,13 @@ export default defineEventHandler(async (event) => {
         }
       }
     }
+
+    // Recupera l'ID del concessionario (non serve più confrontare marche vecchie/nuove)
+    const { data: oldDealerData } = await supabaseAdmin
+      .from('concessionari')
+      .select('id')
+      .eq('user_id', user_id)
+      .maybeSingle()
 
     // Prova prima con user_id
     let { data, error } = await supabaseAdmin
@@ -114,12 +122,60 @@ export default defineEventHandler(async (event) => {
         return { success: false, error: createError.message }
       }
 
+      // Sincronizza le moto se sono state modificate le marche
+      if (updateData.marchi_trattati && oldDealerData?.id) {
+        const marcheNuove = Array.isArray(updateData.marchi_trattati) 
+          ? updateData.marchi_trattati 
+          : []
+        
+        // Esegui sincronizzazione in background (non blocca la risposta)
+        // Passa array vuoto come marche vecchie (non serve più il confronto)
+        syncMotoConcessionarioByMarche(
+          oldDealerData.id,
+          [], // Non serve più
+          marcheNuove
+        ).catch(err => {
+          console.error('Errore nella sincronizzazione moto (non bloccante):', err)
+        })
+      }
+
       return { success: true, data: newDealer, created: true }
     }
 
     if (error) {
       console.error('Error updating dealer:', error)
       return { success: false, error: error.message }
+    }
+
+    // Sincronizza le moto se sono state modificate le marche
+    if (updateData.marchi_trattati && data && data.length > 0) {
+      const concessionarioId = data[0].id
+      const marcheNuove = Array.isArray(updateData.marchi_trattati) 
+        ? updateData.marchi_trattati 
+        : []
+      
+      console.log('🔄 Avvio sincronizzazione moto per marche:', {
+        concessionarioId,
+        marcheNuove: marcheNuove.length,
+        marcheNuoveList: marcheNuove
+      })
+      
+      // Esegui sincronizzazione in background (non blocca la risposta)
+      // Passa array vuoto come marche vecchie (non serve più il confronto)
+      syncMotoConcessionarioByMarche(
+        concessionarioId,
+        [], // Non serve più
+        marcheNuove
+      ).then(result => {
+        console.log('✅ Sincronizzazione completata:', {
+          success: result.success,
+          added: result.added,
+          removed: result.removed,
+          error: result.error
+        })
+      }).catch(err => {
+        console.error('❌ Errore nella sincronizzazione moto (non bloccante):', err)
+      })
     }
 
     return { success: true, data: data, created: false }

@@ -4,67 +4,23 @@
     
     <div v-if="loading" class="text-center py-12">
       <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-[#90c149] mx-auto mb-4"></div>
-      <div class="text-lg text-gray-600">Caricamento moto...</div>
+      <div class="text-lg text-gray-600 font-bold">Caricamento moto...luca</div>
     </div>
       
     <div v-else-if="moto" class="w-full">
-      <!-- Gallery Semplice - Una singola immagine alla volta -->
-      <div 
-        v-if="moto.immaginiGallery && moto.immaginiGallery.length > 0" 
-        class="relative overflow-hidden w-full bg-gray-100"
-        @mouseenter="stopAutoScroll"
-        @mouseleave="startAutoScroll"
-      >
-        <div class="flex transition-transform duration-500 ease-in-out" :style="{ transform: `translateX(-${currentImageIndex * 100}%)` }">
-          <div 
-            v-for="(immagine, index) in moto.immaginiGallery" 
-            :key="index"
-            class="w-full flex-shrink-0 h-64 md:h-80 bg-gray-100"
-          >
-            <img 
-              :src="immagine" 
-              :alt="`${moto.marca} ${moto.modello} - Immagine ${index + 1}`"
-              class="w-full h-full object-cover cursor-pointer hover:opacity-90 transition-opacity duration-300"
-              @click="openImageModal(immagine)"
-            />
-          </div>
-        </div>
-
-        <!-- Navigation Arrows -->
-        <button 
-          v-if="moto.immaginiGallery.length > 1"
-          @click="previousImage"
-          class="absolute left-2 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-50 text-white p-2 rounded-full hover:bg-opacity-70 transition-all z-10"
-        >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
-          </svg>
-        </button>
-        <button 
-          v-if="moto.immaginiGallery.length > 1"
-          @click="nextImage"
-          class="absolute right-2 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-50 text-white p-2 rounded-full hover:bg-opacity-70 transition-all z-10"
-        >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
-          </svg>
-        </button>
-
-        <!-- Dots Indicator -->
-        <div v-if="moto.immaginiGallery.length > 1" class="absolute bottom-2 left-1/2 transform -translate-x-1/2 flex gap-1 z-10">
-          <button 
-            v-for="(_, index) in moto.immaginiGallery.length" 
-            :key="index"
-            @click="currentImageIndex = index"
-            :class="[
-              'w-2 h-2 rounded-full transition-all',
-              currentImageIndex === index 
-                ? 'bg-white' 
-                : 'bg-white bg-opacity-50 hover:bg-opacity-75'
-            ]"
-          ></button>
-        </div>
-      </div>
+      <!-- Gallery Moderna con Swipe -->
+      <ImageGallery
+        v-if="moto.immaginiGallery && moto.immaginiGallery.length > 0"
+        :key="`gallery-${moto._id}-${moto.immaginiGallery.length}`"
+        :images="moto.immaginiGallery"
+        :initial-index="currentImageIndex"
+        height="500px"
+        :show-navigation="true"
+        :show-dots="true"
+        :auto-play="false"
+        @image-click="openImageModal"
+        @index-change="handleGalleryIndexChange"
+      />
 
       <!-- Fallback Image -->
       <div v-else class="bg-gray-200 flex items-center justify-center h-64 md:h-80">
@@ -507,6 +463,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import HeaderMenu from "@/components/HeaderMenu.vue"
 import AppointmentModal from "@/components/AppointmentModal.vue"
+import ImageGallery from "@/components/ImageGallery.vue"
 
 // Types
 interface Concessionario {
@@ -578,44 +535,14 @@ const concessionariFiltrati = computed(() => {
   return moto.value.concessionari.filter(c => c.citta === cittaSelezionata.value)
 })
 
-// Auto scroll
-let autoScrollInterval: NodeJS.Timeout | null = null
-
-const startAutoScroll = () => {
-  if (moto.value?.immaginiGallery && moto.value.immaginiGallery.length > 1) {
-    autoScrollInterval = setInterval(() => {
-      currentImageIndex.value = (currentImageIndex.value + 1) % moto.value!.immaginiGallery!.length
-    }, 3000)
-  }
-}
-
-const stopAutoScroll = () => {
-  if (autoScrollInterval) {
-    clearInterval(autoScrollInterval)
-    autoScrollInterval = null
-  }
-}
-
-// Navigation functions
-const previousImage = () => {
-  if (moto.value?.immaginiGallery && moto.value.immaginiGallery.length > 1) {
-    currentImageIndex.value = currentImageIndex.value > 0 ? currentImageIndex.value - 1 : moto.value.immaginiGallery.length - 1
-  }
-}
-
-const nextImage = () => {
-  if (moto.value?.immaginiGallery && moto.value.immaginiGallery.length > 1) {
-    currentImageIndex.value = (currentImageIndex.value + 1) % moto.value.immaginiGallery.length
-  }
-}
-
 // Modal functions
-const openImageModal = (image: string) => {
-  const index = modalImages.value.indexOf(image)
-  if (index !== -1) {
-    modalImageIndex.value = index
-    showImageModal.value = true
-  }
+const openImageModal = (image: string, index: number) => {
+  modalImageIndex.value = index
+  showImageModal.value = true
+}
+
+const handleGalleryIndexChange = (index: number) => {
+  currentImageIndex.value = index
 }
 
 const closeImageModal = () => {
@@ -670,6 +597,10 @@ onMounted(async () => {
     
     console.log('🔍 Caricamento moto con ID:', motoId)
     
+    // Delay minimo per mostrare il loading (solo in sviluppo)
+    const startTime = Date.now()
+    const minLoadingTime = 500 // 500ms minimo
+    
     const response = await $fetch(`/api/motos/${motoId}`)
     console.log('✅ Risposta API ricevuta:', response)
     console.log('📊 Concessionari nella risposta:', response.concessionari?.length || 0)
@@ -679,8 +610,10 @@ onMounted(async () => {
     
     moto.value = response
     
-    if (moto.value?.immaginiGallery && moto.value.immaginiGallery.length > 1) {
-      startAutoScroll()
+    // Assicurati che il loading sia visibile per almeno minLoadingTime
+    const elapsed = Date.now() - startTime
+    if (elapsed < minLoadingTime) {
+      await new Promise(resolve => setTimeout(resolve, minLoadingTime - elapsed))
     }
   } catch (error) {
     console.error('❌ Errore nel caricamento della moto:', error)
@@ -691,7 +624,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  stopAutoScroll()
+  // Cleanup se necessario
 })
 </script>
 
@@ -700,8 +633,3 @@ html {
   scroll-behavior: smooth;
 }
 </style>
-
-
-
-
-

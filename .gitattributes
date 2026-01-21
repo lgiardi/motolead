@@ -1,8 +1,0 @@
-# Forza LF per script shell (importante per Linux/Plesk)
-*.sh text eol=lf
-.plesk-deploy.sh text eol=lf
-deploy/*.sh text eol=lf
-
-# Forza LF per altri file importanti
-*.yml text eol=lf
-*.yaml text eol=lf

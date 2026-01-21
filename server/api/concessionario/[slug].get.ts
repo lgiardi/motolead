@@ -6,6 +6,16 @@ const supabaseKey = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cC
 
 const supabase = createClient(supabaseUrl, supabaseKey)
 
+// Client separato con SERVICE_ROLE_KEY per leggere la cache Google Places
+const supabaseServiceRole = process.env.SUPABASE_SERVICE_ROLE_KEY 
+  ? createClient(supabaseUrl, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false
+      }
+    })
+  : supabase // Fallback a ANON_KEY se SERVICE_ROLE_KEY non disponibile
+
 export default defineEventHandler(async (event) => {
   try {
     const slugOrId = getRouterParam(event, 'slug')
@@ -50,17 +60,31 @@ export default defineEventHandler(async (event) => {
       })
     }
 
-    // Recupera rating medio e numero recensioni
-    const { data: recensioni } = await supabase
-      .from('recensioni_concessionari')
-      .select('voto')
+    // Recupera rating medio e numero recensioni da google_places_cache (non più da recensioni_concessionari)
+    let numeroRecensioni = 0
+    let ratingMedio = 0
+    
+    // Cerca nella cache Google Places
+    const { data: googleCache, error: cacheError } = await supabaseServiceRole
+      .from('google_places_cache')
+      .select('rating_medio, numero_recensioni')
       .eq('concessionario_id', concessionarioId)
-      .eq('status', 'approved')
-
-    const numeroRecensioni = recensioni?.length || 0
-    const ratingMedio = numeroRecensioni > 0
-      ? recensioni.reduce((sum: number, r: any) => sum + r.voto, 0) / numeroRecensioni
-      : 0
+      .maybeSingle()
+    
+    if (cacheError) {
+      // Se c'è un errore (non PGRST205), logga ma continua
+      if (cacheError.code !== 'PGRST205') {
+        console.warn('⚠️ Errore recupero cache Google Places:', cacheError.message)
+      }
+    } else if (googleCache) {
+      // Usa i dati dalla cache Google Places
+      ratingMedio = googleCache.rating_medio !== null && googleCache.rating_medio !== undefined 
+        ? googleCache.rating_medio 
+        : 0
+      numeroRecensioni = googleCache.numero_recensioni !== null && googleCache.numero_recensioni !== undefined 
+        ? googleCache.numero_recensioni 
+        : 0
+    }
 
     const concessionarioSlug = normalizeSlug(concessionario.nome)
 

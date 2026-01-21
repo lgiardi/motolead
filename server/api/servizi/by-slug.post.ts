@@ -75,6 +75,30 @@ export default defineEventHandler(async (event) => {
     // Prendi i dati del primo servizio (tutti hanno lo stesso catalogo)
     const primoServizio = serviziConcessionari[0]
     
+    // Estrai gli ID dei concessionari per recuperare i dati Google Places
+    const concessionariIds = serviziConcessionari.map(s => s.concessionari.id)
+    
+    // Recupera i dati Google Places per tutti i concessionari
+    const { data: googlePlacesData, error: googleError } = await supabase
+      .from('google_places_cache')
+      .select('concessionario_id, rating_medio, numero_recensioni')
+      .in('concessionario_id', concessionariIds)
+    
+    if (googleError) {
+      console.warn('⚠️ Errore recupero cache Google Places:', googleError.message)
+    }
+    
+    // Crea una mappa per accesso rapido ai dati Google Places
+    const googlePlacesMap = new Map()
+    if (googlePlacesData) {
+      googlePlacesData.forEach(item => {
+        googlePlacesMap.set(item.concessionario_id, {
+          rating_medio: item.rating_medio ?? null,
+          numero_recensioni: item.numero_recensioni ?? 0
+        })
+      })
+    }
+    
     // Estrai le città uniche dai concessionari
     const cittaDisponibili = [...new Set(serviziConcessionari.map(s => s.concessionari.citta) || [])]
     console.log('🏙️ Città disponibili per servizio:', cittaDisponibili)
@@ -92,20 +116,26 @@ export default defineEventHandler(async (event) => {
       disponibile: primoServizio.disponibile,
       cittaSelezionata: citta || null,
       cittaDisponibili: cittaDisponibili,
-      concessionari: serviziConcessionari.map(s => ({
-        id: s.concessionari.id,
-        nome: s.concessionari.nome,
-        citta: s.concessionari.citta,
-        provincia: s.concessionari.provincia,
-        telefono: s.concessionari.telefono,
-        email: s.concessionari.email,
-        via: s.concessionari.via,
-        descrizione: s.concessionari.descrizione,
-        // Aggiungi anche i dati specifici del servizio per questo concessionario
-        prezzo_da: s.prezzo_da,
-        prezzo_a: s.prezzo_a,
-        durata_minuti: s.durata_minuti
-      })) || []
+      concessionari: serviziConcessionari.map(s => {
+        const googleData = googlePlacesMap.get(s.concessionari.id) || { rating_medio: null, numero_recensioni: 0 }
+        return {
+          id: s.concessionari.id,
+          nome: s.concessionari.nome,
+          citta: s.concessionari.citta,
+          provincia: s.concessionari.provincia,
+          telefono: s.concessionari.telefono,
+          email: s.concessionari.email,
+          via: s.concessionari.via,
+          descrizione: s.concessionari.descrizione,
+          // Aggiungi anche i dati specifici del servizio per questo concessionario
+          prezzo_da: s.prezzo_da,
+          prezzo_a: s.prezzo_a,
+          durata_minuti: s.durata_minuti,
+          // Dati Google Places
+          rating_medio: googleData.rating_medio,
+          numero_recensioni: googleData.numero_recensioni
+        }
+      }) || []
     }
     
     return servizioData

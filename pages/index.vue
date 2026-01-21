@@ -13,6 +13,7 @@
           <MotoFilters 
             :filters="filters" 
             :stats="stats" 
+            :loading-stats="loadingStats"
             @update:filters="(newFilters) => { filters = newFilters }"
             @reset="resetFilters"
           />
@@ -59,7 +60,7 @@
               :data-moto-id="moto._id || moto.id"
               :class="[
                 'rounded-2xl shadow-md overflow-hidden hover:shadow-lg transition-shadow',
-                cittaSelezionata && moto.concessionari?.some(c => c.citta === cittaSelezionata) 
+                provinciaSelezionata && moto.concessionari?.some(c => c.provincia === provinciaSelezionata) 
                   ? 'bg-green-50 border-2 border-[#90c149]' 
                   : 'bg-white'
               ]"
@@ -152,13 +153,13 @@
                   </div>
                 </div>
                 
-                <!-- Badge disponibilità città -->
-                <div v-if="cittaSelezionata && moto.concessionari?.some(c => c.citta === cittaSelezionata)" class="mb-3">
+                <!-- Badge disponibilità provincia -->
+                <div v-if="provinciaSelezionata && moto.concessionari?.some(c => c.provincia === provinciaSelezionata)" class="mb-3">
                   <div class="inline-flex items-center gap-2 px-3 py-1 bg-[#90c149] text-white rounded-full text-xs font-medium">
                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                     </svg>
-                    Disponibile a {{ cittaSelezionata }}
+                    Disponibile in {{ provinciaSelezionata }}
                   </div>
                 </div>
                 
@@ -170,8 +171,8 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                       </svg>
                       <span class="text-sm font-medium text-gray-900">
-                        <template v-if="cittaSelezionata">
-                          Disponibile a {{ cittaSelezionata }}
+                        <template v-if="provinciaSelezionata">
+                          Disponibile in {{ provinciaSelezionata }}
                         </template>
                         <template v-else>
                           Disponibile in Italia
@@ -183,8 +184,8 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
                       </svg>
                       <span class="text-sm text-gray-600">
-                        <template v-if="cittaSelezionata">
-                          {{ getConcessionariInCitta(moto, cittaSelezionata) }} venditori
+                        <template v-if="provinciaSelezionata">
+                          {{ getConcessionariInProvincia(moto, provinciaSelezionata) }} venditori
                         </template>
                         <template v-else>
                           {{ moto.concessionari?.length || 0 }} concessionari
@@ -357,7 +358,7 @@ const filters = ref({
   marca: '',
   modello: '',
   allestimento: '',
-  citta: ''
+  provincia: ''
 })
 
 // Evita side-effects (watch filtri) durante il ripristino stato quando si rientra dal modal
@@ -394,14 +395,14 @@ onMounted(async () => {
     }
   }
   
-  // Fallback: carica solo la città dal localStorage (per compatibilità)
-  const savedCity = localStorage.getItem('selectedCity')
-  if (savedCity && !filters.value.citta) {
-    filters.value.citta = savedCity
+  // Fallback: carica solo la provincia dal localStorage (per compatibilità)
+  const savedProvincia = localStorage.getItem('selectedProvincia')
+  if (savedProvincia && !filters.value.provincia) {
+    filters.value.provincia = savedProvincia
   }
   
   await loadMotos()
-  await loadStats()
+  await loadStats(true) // Carica subito all'avvio
 
   // #region agent log
   fetch('http://127.0.0.1:7242/ingest/f0ef44a4-b200-4f2c-8cb5-be77d0ed2316',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:'debug-session',runId:'run1',hypothesisId:'H2',location:'pages/index.vue:onMounted',message:'after_data_loaded',data:{motosLen:Array.isArray(motos.value)?motos.value.length:null,totalMotos:totalMotos.value,serverTotalPages:serverTotalPages.value,currentPage:currentPage.value,scrollYNow:typeof window!=='undefined'?window.scrollY:null},timestamp:Date.now()})}).catch(()=>{});
@@ -495,19 +496,24 @@ const stats = ref({
   marche: [],
   modelli: [],
   allestimenti: [],
-  citta: []
+  provincia: []
 })
+
+// Stato loading per le statistiche
+const loadingStats = ref(false)
 
 
 // Computed
-const cittaSelezionata = computed(() => {
-  return filters.value.citta
+const provinciaSelezionata = computed(() => {
+  return filters.value.provincia
 })
 
 const filteredMotos = computed(() => {
+  // Le moto vengono già filtrate dall'API in base ai filtri geografici (provincia)
+  // Qui applichiamo solo gli altri filtri (categoria, cilindrata, marca, modello, allestimento)
   let filtered = [...motos.value]
   
-  // Apply filters
+  // Apply filters (solo quelli non geografici, i filtri geografici sono gestiti dall'API)
   if (filters.value.categoria) {
     filtered = filtered.filter(moto => moto.categoria === filters.value.categoria)
   }
@@ -526,14 +532,8 @@ const filteredMotos = computed(() => {
   if (filters.value.allestimento) {
     filtered = filtered.filter(moto => moto.allestimento === filters.value.allestimento)
   }
-  if (filters.value.citta) {
-    const cittaFiltro = filters.value.citta.trim().toLowerCase()
-    filtered = filtered.filter(moto => {
-      // Se non abbiamo dati di concessionari, non escludiamo la moto
-      if (!moto.concessionari || moto.concessionari.length === 0) return true
-      return moto.concessionari.some(c => (c.citta || '').trim().toLowerCase() === cittaFiltro)
-    })
-  }
+  
+  // NOTA: Il filtro provincia viene applicato dall'API quando si chiama loadMotos(), quindi non è necessario filtrarlo qui
   
   // Sort
   filtered.sort((a, b) => {
@@ -560,7 +560,7 @@ const totalPages = computed(() => {
   return Math.ceil(filteredMotos.value.length / itemsPerPage)
 })
 
-const serverTotalPages = ref(0)
+const serverTotalPages = ref(0);
 
 // Usa direttamente i dati dal server (già paginati)
 const paginatedMotos = computed(() => {
@@ -577,8 +577,8 @@ const paginatedMotos = computed(() => {
 
 const visiblePages = computed(() => {
   const pages = []
-  const total = totalPages.value
-  const current = currentPage.value
+  const total = totalPages.value || 1
+  const current = currentPage.value || 1
   
   if (total <= 7) {
     for (let i = 1; i <= total; i++) {
@@ -586,17 +586,23 @@ const visiblePages = computed(() => {
     }
   } else {
     if (current <= 4) {
-      for (let i = 1; i <= 5; i++) pages.push(i)
+      for (let i = 1; i <= 5; i++) {
+        pages.push(i)
+      }
       pages.push('...')
       pages.push(total)
     } else if (current >= total - 3) {
       pages.push(1)
       pages.push('...')
-      for (let i = total - 4; i <= total; i++) pages.push(i)
+      for (let i = total - 4; i <= total; i++) {
+        pages.push(i)
+      }
     } else {
       pages.push(1)
       pages.push('...')
-      for (let i = current - 1; i <= current + 1; i++) pages.push(i)
+      for (let i = current - 1; i <= current + 1; i++) {
+        pages.push(i)
+      }
       pages.push('...')
       pages.push(total)
     }
@@ -646,35 +652,38 @@ const goToMoto = (moto) => {
     }
   }
   
-  // Salva anche la città selezionata nel localStorage (per compatibilità)
-  if (filters.value.citta) {
-    localStorage.setItem('selectedCity', filters.value.citta)
+  // Salva anche la provincia selezionata nel localStorage (per compatibilità)
+  if (filters.value.provincia) {
+    localStorage.setItem('selectedProvincia', filters.value.provincia)
   } else {
-    localStorage.removeItem('selectedCity')
+    localStorage.removeItem('selectedProvincia')
   }
 
   // Naviga alla pagina moto con modal aperto (?modal=true)
   navigateTo(`/${categoria}/${slug}?modal=true`)
 }
 
-const getConcessionariInCitta = (moto, citta) => {
+const getConcessionariInProvincia = (moto, provincia) => {
   if (!moto.concessionari) return 0
   return moto.concessionari.filter(concessionario => 
-    concessionario.citta.toLowerCase() === citta.toLowerCase()
+    (concessionario.provincia || '').toLowerCase() === provincia.toLowerCase()
   ).length
 }
 
-const resetFilters = () => {
+  const resetFilters = async () => {
   filters.value = {
     categoria: '',
     cilindrata: '',
     marca: '',
     modello: '',
     allestimento: '',
-    citta: ''
+    provincia: ''
   }
   currentPage.value = 1
-  // Evita doppie chiamate: il watch sui filtri ricarica moto + stats
+  // Quando si resettano i filtri, ricarica moto pagina 1 e statistiche
+  // (è un'azione esplicita dell'utente, quindi carichiamo le moto)
+  await loadMotos()
+  await loadStats(true)
 }
 
 const scrollToFilters = () => {
@@ -722,90 +731,6 @@ const normalizeCilindrata = (cilindrata, modello = '') => {
   return cc
 }
 
-const calculateStats = () => {
-  const categories = {}
-  const cilindrate = {}
-  const marche = {}
-  const modelli = {}
-  const allestimenti = {}
-  const citta = {}
-  
-  // Filtra le moto in base ai filtri attuali (escluso il filtro per cui stiamo calcolando le stats)
-  const filteredMotos = motos.value.filter(moto => {
-    if (filters.value.categoria && moto.categoria !== filters.value.categoria) return false
-    
-    if (filters.value.cilindrata) {
-      const motoCilindrataNormalizzata = normalizeCilindrata(moto.cilindrata, moto.modello)
-      const filtroCilindrata = parseInt(filters.value.cilindrata)
-      if (motoCilindrataNormalizzata !== filtroCilindrata) return false
-    }
-    
-    if (filters.value.marca && moto.marca !== filters.value.marca) return false
-    if (filters.value.modello && moto.modello !== filters.value.modello) return false
-    if (filters.value.allestimento && moto.allestimento !== filters.value.allestimento) return false
-    
-    if (filters.value.citta) {
-      const hasConcessionarioInCitta = moto.concessionari?.some(c => {
-        if (!c || !c.citta) return false
-        return c.citta.trim().toLowerCase() === filters.value.citta.trim().toLowerCase()
-      }) || false
-      return hasConcessionarioInCitta
-    }
-    
-    return true
-  })
-  
-  filteredMotos.forEach(moto => {
-    if (moto.categoria) {
-      categories[moto.categoria] = (categories[moto.categoria] || 0) + 1
-    }
-    
-    if (moto.cilindrata || moto.modello) {
-      const cilindrataNormalizzata = normalizeCilindrata(moto.cilindrata, moto.modello)
-      if (cilindrataNormalizzata) {
-        cilindrate[cilindrataNormalizzata] = (cilindrate[cilindrataNormalizzata] || 0) + 1
-      }
-    }
-    
-    if (moto.marca) {
-      marche[moto.marca] = (marche[moto.marca] || 0) + 1
-    }
-    
-    if (moto.modello) {
-      modelli[moto.modello] = (modelli[moto.modello] || 0) + 1
-    }
-    
-    if (moto.allestimento) {
-      allestimenti[moto.allestimento] = (allestimenti[moto.allestimento] || 0) + 1
-    }
-    
-    if (moto.concessionari && Array.isArray(moto.concessionari)) {
-      moto.concessionari.forEach(concessionario => {
-        if (concessionario && concessionario.citta) {
-          const cittaValue = typeof concessionario.citta === 'string' 
-            ? concessionario.citta.trim() 
-            : String(concessionario.citta || '').trim()
-          
-          if (cittaValue && cittaValue.length > 0) {
-            citta[cittaValue] = (citta[cittaValue] || 0) + 1
-          }
-        }
-      })
-    }
-  })
-  
-  const cittaArray = Object.entries(citta).map(([name, count]) => ({ name, count }))
-  
-  stats.value = {
-    categorie: Object.entries(categories).map(([name, count]) => ({ name, count })),
-    cilindrate: Object.entries(cilindrate).map(([value, count]) => ({ value: parseInt(value), count })),
-    marche: Object.entries(marche).map(([name, count]) => ({ name, count })),
-    modelli: Object.entries(modelli).map(([name, count]) => ({ name, count })),
-    allestimenti: Object.entries(allestimenti).map(([name, count]) => ({ name, count })),
-    citta: cittaArray.sort((a, b) => a.name.localeCompare(b.name))
-  }
-}
-
 // Load motos with pagination (ottimizzato per performance)
 const loadMotos = async () => {
   try {
@@ -821,36 +746,70 @@ const loadMotos = async () => {
     })
     
     console.log('📦 Risposta API:', response)
+    console.log('📦 Tipo risposta:', typeof response, 'È array?', Array.isArray(response))
     
     // Gestisci sia il formato nuovo (con data) che quello vecchio (array diretto)
     // Sostituisci sempre i dati quando cambia pagina (paginazione lato server)
     if (response && Array.isArray(response)) {
+      // Formato vecchio: array diretto
       motos.value = response
+      console.log('✅ Formato array diretto, caricate', response.length, 'moto')
     } else if (response && response.data && Array.isArray(response.data)) {
+      // Formato nuovo: oggetto con data
       motos.value = response.data
       // Aggiorna totalPages e totalMotos dal response
-      if (response.total) {
+      if (response.total !== undefined) {
         totalMotos.value = response.total
         serverTotalPages.value = Math.ceil(response.total / 24)
       }
+      console.log('✅ Formato oggetto con data, caricate', response.data.length, 'moto su', response.total, 'totali')
     } else {
       console.error('❌ Formato risposta non valido:', response)
+      console.error('❌ Tipo:', typeof response, 'Keys:', response ? Object.keys(response) : 'null/undefined')
       motos.value = []
     }
     
     console.log('✅ Moto caricate per pagina', currentPage.value, ':', motos.value.length)
   } catch (error) {
     console.error('❌ Errore caricamento moto:', error)
-    console.error('❌ Dettagli errore:', error.message, error.stack)
-    alert('Errore nel caricamento delle moto. Controlla la console per i dettagli.')
+    const errorMessage = error?.data?.message || error?.message || error?.statusMessage || 'Errore sconosciuto nel caricamento delle moto'
+    alert('Errore nel caricamento delle moto: ' + errorMessage + '\n\nControlla la console per i dettagli.')
     motos.value = []
   } finally {
     loading.value = false
   }
 }
 
-// Carica statistiche (inclusa città) da API dedicata, indipendente dai dati moto caricati
-const loadStats = async () => {
+// Debounce per loadStats per evitare chiamate eccessive
+let statsTimeout = null
+
+// Carica statistiche da API dedicata
+const loadStats = async (immediate = false, isProvinciaChange = false) => {
+  // Se immediate è true, esegui subito (utile per onMounted)
+  if (immediate) {
+    if (statsTimeout) {
+      clearTimeout(statsTimeout)
+      statsTimeout = null
+    }
+    await loadStatsInternal()
+    return
+  }
+  
+  // Debounce ridotto per cambio provincia (150ms), normale per altri (300ms)
+  const debounceTime = isProvinciaChange ? 150 : 300
+  
+  // Altrimenti usa debounce
+  if (statsTimeout) {
+    clearTimeout(statsTimeout)
+  }
+  statsTimeout = setTimeout(async () => {
+    await loadStatsInternal()
+    statsTimeout = null
+  }, debounceTime)
+}
+
+const loadStatsInternal = async () => {
+  loadingStats.value = true
   try {
     const res = await $fetch('/api/motos/stats', {
       query: {
@@ -864,12 +823,14 @@ const loadStats = async () => {
         marche: Array.isArray(res.marche) ? res.marche : [],
         modelli: Array.isArray(res.modelli) ? res.modelli : [],
         allestimenti: Array.isArray(res.allestimenti) ? res.allestimenti : [],
-        citta: Array.isArray(res.citta) ? res.citta : []
+        provincia: Array.isArray(res.provincia) ? res.provincia : []
       }
       console.log('✅ Stats caricate:', stats.value)
     }
   } catch (error) {
     console.error('❌ Errore caricamento stats:', error)
+  } finally {
+    loadingStats.value = false
   }
 }
 
@@ -883,17 +844,41 @@ const goToPage = async (page) => {
 }
 
 // Watch filters to reload motos
-watch(filters, () => {
+watch(filters, async (newFilters, oldFilters) => {
   if (isRestoringFromModal.value) {
     return
   }
   const hasRestore = (typeof window !== 'undefined') ? !!sessionStorage.getItem('scrollPosition') : false
   // #region agent log
-  if (hasRestore) fetch('http://127.0.0.1:7242/ingest/f0ef44a4-b200-4f2c-8cb5-be77d0ed2316',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:'debug-session',runId:'run1',hypothesisId:'H3',location:'pages/index.vue:watch(filters)',message:'filters_watch_triggered_during_restore',data:{currentPageBefore:currentPage.value,filters:{citta:filters.value?.citta||'',categoria:filters.value?.categoria||'',marca:filters.value?.marca||''}},timestamp:Date.now()})}).catch(()=>{});
+  if (hasRestore) fetch('http://127.0.0.1:7242/ingest/f0ef44a4-b200-4f2c-8cb5-be77d0ed2316',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:'debug-session',runId:'run1',hypothesisId:'H3',location:'pages/index.vue:watch(filters)',message:'filters_watch_triggered_during_restore',data:{currentPageBefore:currentPage.value,filters:{provincia:filters.value?.provincia||'',categoria:filters.value?.categoria||'',marca:filters.value?.marca||''}},timestamp:Date.now()})}).catch(()=>{});
   // #endregion
+  
+  // Rileva se solo la provincia è cambiata
+  const onlyProvinciaChanged = 
+    newFilters.provincia !== oldFilters.provincia &&
+    newFilters.categoria === oldFilters.categoria &&
+    newFilters.cilindrata === oldFilters.cilindrata &&
+    newFilters.marca === oldFilters.marca &&
+    newFilters.modello === oldFilters.modello &&
+    newFilters.allestimento === oldFilters.allestimento
+  
+  // Quando cambiano i filtri:
+  // - Ricarica SEMPRE le moto della prima pagina (limit 24) - non tutte le pagine
+  // - Aggiorna le statistiche
+  // - Le altre pagine verranno caricate solo quando l'utente cambia pagina esplicitamente
   currentPage.value = 1
+  
+  // Aggiorna sempre le statistiche
+  if (onlyProvinciaChanged) {
+    // Priorità alle statistiche quando cambia solo provincia
+    await loadStats(false, true)
+  } else {
+    // Aggiorna statistiche per altri cambi
+    loadStats()
+  }
+  
+  // Ricarica SEMPRE le moto della pagina 1 (limit 24) ad ogni cambio filtro
   loadMotos()
-  loadStats()
 }, { deep: true })
 
 </script>

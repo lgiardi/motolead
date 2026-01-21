@@ -34,7 +34,22 @@
             class="w-32 h-24 object-cover rounded-lg flex-shrink-0"
           />
           <div class="flex-1">
-            <h3 class="text-xl font-bold text-gray-900">{{ moto.marca }} {{ moto.modello }} <span v-if="moto.allestimento" class="font-normal text-gray-600 text-base">({{ moto.allestimento }})</span></h3>
+            <div class="flex items-center gap-3 mb-2">
+              <h3 class="text-xl font-bold text-gray-900">{{ moto.marca }} {{ moto.modello }} <span v-if="moto.allestimento" class="font-normal text-gray-600 text-base">({{ moto.allestimento }})</span></h3>
+              <!-- Badge Stato Consegna -->
+              <span 
+                :class="getStatoConsegnaClass(moto.stato_consegna)"
+              >
+                {{ getStatoConsegnaLabel(moto.stato_consegna) }}
+                <span v-if="moto.stato_consegna === 'in_arrivo' && moto.data_arrivo" class="ml-1">
+                  ({{ formatDate(moto.data_arrivo) }})
+                </span>
+              </span>
+              <!-- Badge KM Zero -->
+              <span v-if="moto.km_zero" class="px-3 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">
+                KM Zero
+              </span>
+            </div>
             <p class="text-gray-600 mt-1">{{ moto.categoria }} • {{ moto.cilindrata }}cc</p>
             <!-- Prezzi -->
             <div class="mt-3 mb-4 p-3 bg-gray-50 rounded-lg">
@@ -70,8 +85,15 @@
                 <svg class="w-4 h-4 mr-2 text-[#90c149]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zM21 5a2 2 0 00-2-2h-4a2 2 0 00-2 2v12a4 4 0 004 4h4a2 2 0 002-2V5z"></path>
                 </svg>
-                <span class="text-gray-600">Colore:</span>
-                <span class="font-semibold ml-1 text-gray-800">{{ moto.colore || 'Non specificato' }}</span>
+                <span class="text-gray-600">Colori:</span>
+                <span class="font-semibold ml-1 text-gray-800">
+                  <template v-if="getColori(moto).length > 0">
+                    {{ getColori(moto).join(', ') }}
+                  </template>
+                  <template v-else>
+                    {{ moto.colore || 'Non specificato' }}
+                  </template>
+                </span>
               </div>
               
               <div class="flex items-center text-gray-700">
@@ -187,11 +209,24 @@ const loadDealerMotos = async () => {
     
     console.log('🏢 Concessionario ID:', concessionario.id)
     
-    // 1. Recupera le relazioni moto_concessionari per questo concessionario
-    const { data: motoConcessionari, error: mcError } = await supabase
+    // 1. Recupera solo le moto selezionate manualmente dal concessionario
+    // (non mostrare quelle collegate automaticamente per marca)
+    let { data: motoConcessionari, error: mcError } = await supabase
       .from('moto_concessionari')
       .select('*')
       .eq('concessionario_id', concessionario.id)
+      .eq('selezionata_manualmente', true)
+    
+    // Fallback: se la query fallisce (campo non esiste), mostra tutte le moto
+    if (mcError && (mcError.code === '42703' || mcError.message?.includes('column'))) {
+      console.warn('⚠️ Campo selezionata_manualmente non trovato, mostrando tutte le moto')
+      const fallbackResult = await supabase
+        .from('moto_concessionari')
+        .select('*')
+        .eq('concessionario_id', concessionario.id)
+      motoConcessionari = fallbackResult.data
+      mcError = fallbackResult.error
+    }
 
     if (mcError) {
       console.error('❌ Errore nel caricamento moto_concessionari:', mcError)
@@ -307,6 +342,67 @@ const getActivePromotions = (promozioniJson) => {
   } catch (e) {
     return []
   }
+}
+
+// Funzione per ottenere l'etichetta dello stato consegna
+const getStatoConsegnaLabel = (stato) => {
+  switch (stato) {
+    case 'in_pronta_consegna':
+      return 'In Pronta Consegna'
+    case 'in_arrivo':
+      return 'In Arrivo'
+    case 'ordinabili':
+    default:
+      return 'Ordinabili'
+  }
+}
+
+// Funzione per ottenere le classi CSS dello stato consegna
+const getStatoConsegnaClass = (stato) => {
+  const baseClass = 'px-3 py-1 rounded-full text-xs font-semibold'
+  if (stato === 'in_pronta_consegna') {
+    return `${baseClass} bg-green-100 text-green-800`
+  } else if (stato === 'in_arrivo') {
+    return `${baseClass} bg-blue-100 text-blue-800`
+  } else {
+    return `${baseClass} bg-gray-100 text-gray-800`
+  }
+}
+
+// Funzione per formattare la data
+const formatDate = (dateString) => {
+  if (!dateString) return ''
+  try {
+    const date = new Date(dateString)
+    return date.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  } catch (e) {
+    return dateString
+  }
+}
+
+// Funzione per ottenere i colori (array o singolo)
+const getColori = (moto) => {
+  if (moto.colori) {
+    try {
+      // Se è già un array, ritornalo
+      if (Array.isArray(moto.colori)) {
+        return moto.colori
+      }
+      // Se è una stringa JSON, parsala
+      if (typeof moto.colori === 'string') {
+        const parsed = JSON.parse(moto.colori)
+        return Array.isArray(parsed) ? parsed : []
+      }
+    } catch (e) {
+      // Se il parsing fallisce, ritorna array vuoto
+      return []
+    }
+  }
+  // Fallback: se c'è un colore singolo, ritorna array con quel colore
+  if (moto.colore) {
+    return [moto.colore]
+  }
+  return []
 }
 
 const editMoto = (motoId) => {

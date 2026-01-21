@@ -27,15 +27,15 @@
                   v-model="searchQuery" 
                   type="text"
                   class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#90c149] focus:border-transparent"
-                  placeholder="Cerca per marca, modello..."
+                  placeholder="Cerca per marca, modello, allestimento..."
                   @input="filterMotos"
                 />
               </div>
 
               <!-- Lista Moto -->
-              <div v-if="filteredMotos.length > 0" class="max-h-64 overflow-y-auto border border-gray-200 rounded-lg">
+              <div v-if="displayedMotos.length > 0" class="max-h-64 overflow-y-auto border border-gray-200 rounded-lg">
                 <div 
-                  v-for="moto in filteredMotos" 
+                  v-for="moto in displayedMotos" 
                   :key="moto._id"
                   @click="selectMoto(moto)"
                   :class="[
@@ -58,6 +58,14 @@
                       €{{ moto.prezzo?.toLocaleString() || 'N/A' }}
                     </div>
                   </div>
+                </div>
+                
+                <!-- Messaggio se ci sono più risultati -->
+                <div v-if="filteredMotos.length > displayedLimit" class="p-4 text-center border-t border-gray-200 bg-gray-50">
+                  <p class="text-sm text-gray-600">
+                    Mostrate {{ displayedLimit }} di {{ filteredMotos.length }} moto trovate.
+                    <span v-if="searchQuery" class="font-semibold">Affina la ricerca per vedere meno risultati.</span>
+                  </p>
                 </div>
               </div>
 
@@ -124,26 +132,63 @@
                 />
               </div>
 
-              <!-- Colore -->
+              <!-- Colori (selezione multipla) -->
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-2">Colore *</label>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Colori Disponibili *</label>
+                <div class="space-y-2 border border-gray-300 rounded-lg p-3 max-h-48 overflow-y-auto">
+                  <label v-for="colore in ['Nero', 'Bianco', 'Rosso', 'Blu', 'Verde', 'Giallo', 'Arancione', 'Grigio', 'Argento', 'Oro']" 
+                         :key="colore"
+                         class="flex items-center">
+                    <input 
+                      type="checkbox"
+                      :value="colore"
+                      v-model="formData.colori"
+                      class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
+                    />
+                    <span class="ml-2 text-sm text-gray-700">{{ colore }}</span>
+                  </label>
+                </div>
+                <p class="text-xs text-gray-500 mt-1">Seleziona uno o più colori disponibili</p>
+              </div>
+
+              <!-- Stato Consegna -->
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Stato Consegna *</label>
                 <select 
-                  v-model="formData.colore" 
+                  v-model="formData.statoConsegna" 
                   required
                   class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#90c149] focus:border-transparent"
+                  @change="handleStatoConsegnaChange"
                 >
-                  <option value="">Seleziona un colore</option>
-                  <option value="Nero">Nero</option>
-                  <option value="Bianco">Bianco</option>
-                  <option value="Rosso">Rosso</option>
-                  <option value="Blu">Blu</option>
-                  <option value="Verde">Verde</option>
-                  <option value="Giallo">Giallo</option>
-                  <option value="Arancione">Arancione</option>
-                  <option value="Grigio">Grigio</option>
-                  <option value="Argento">Argento</option>
-                  <option value="Oro">Oro</option>
+                  <option value="ordinabili">Ordinabili</option>
+                  <option value="in_pronta_consegna">In Pronta Consegna</option>
+                  <option value="in_arrivo">In Arrivo</option>
                 </select>
+              </div>
+
+              <!-- Data Arrivo (solo se stato = in_arrivo) -->
+              <div v-if="formData.statoConsegna === 'in_arrivo'">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Data Arrivo Prevista *</label>
+                <input 
+                  v-model="formData.dataArrivo" 
+                  type="date"
+                  required
+                  :min="getTodayDate()"
+                  class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#90c149] focus:border-transparent"
+                />
+              </div>
+
+              <!-- KM Zero -->
+              <div>
+                <label class="flex items-center">
+                  <input 
+                    v-model="formData.kmZero" 
+                    type="checkbox"
+                    class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
+                  />
+                  <span class="ml-2 text-sm font-medium text-gray-700">KM Zero</span>
+                </label>
+                <p class="text-xs text-gray-500 mt-1 ml-6">Marca se la moto è km zero</p>
               </div>
 
               <!-- Prezzo del Concessionario -->
@@ -311,16 +356,22 @@ const user = ref(null)
 const supabase = useSupabaseClient()
 
 // Moto data
-const motos = ref([])
-const filteredMotos = ref([])
+const motos = ref([]) // Tutte le moto caricate dal server
+const filteredMotos = ref([]) // Moto filtrate dalla ricerca
+const displayedMotos = ref([]) // Moto visualizzate (max 12)
 const selectedMoto = ref(null)
 const searchQuery = ref('')
+const displayedLimit = 12 // Limite di moto visualizzate
 
 // Form data
 const formData = ref({
   quantita: 1,
-  colore: '',
+  colore: '', // Mantenuto per compatibilità, ma useremo colori (array)
+  colori: [], // Array per selezione multipla colori
   prezzoConcessionario: null,
+  statoConsegna: 'ordinabili', // 'in_pronta_consegna', 'in_arrivo', 'ordinabili'
+  dataArrivo: null, // Data per stato "in_arrivo"
+  kmZero: false, // Campo km zero
   promozioni: {
     bollaInclusa: false,
     messaSuStrada: false,
@@ -347,11 +398,36 @@ const formData = ref({
 const loadMotos = async () => {
   try {
     console.log('🚀 Caricamento moto...')
-    const data = await $fetch('/api/motos')
-    console.log('✅ Moto caricate:', data)
-    console.log('📊 Numero moto:', data.length)
-    motos.value = data
-    filteredMotos.value = data
+    // Carica tutte le moto del catalogo (limit=10000 per ottenere tutte le moto)
+    const response = await $fetch('/api/motos', {
+      params: {
+        limit: 10000,
+        page: 1,
+        include_all: 'true' // Bypassa filtro is_disponibile per vedere tutto il catalogo
+      }
+    })
+    console.log('✅ Risposta API:', response)
+    
+    // Gestisci sia formato nuovo (oggetto) che vecchio (array)
+    let motosArray = []
+    if (Array.isArray(response)) {
+      // Formato vecchio: array diretto
+      motosArray = response
+      console.log('📊 Formato array diretto, caricate', motosArray.length, 'moto')
+    } else if (response && response.data && Array.isArray(response.data)) {
+      // Formato nuovo: oggetto con data
+      motosArray = response.data
+      console.log('📊 Formato oggetto, caricate', motosArray.length, 'moto su', response.total, 'totali')
+    } else {
+      console.error('❌ Formato risposta non valido:', response)
+      alert('Errore nel formato dei dati ricevuti. Ricarica la pagina.')
+      return
+    }
+    
+    motos.value = motosArray
+    filteredMotos.value = motosArray
+    updateDisplayedMotos()
+    
     console.log('✅ Moto salvate in motos.value:', motos.value.length)
   } catch (error) {
     console.error('❌ Errore nel caricamento delle moto:', error)
@@ -359,19 +435,40 @@ const loadMotos = async () => {
   }
 }
 
+// Aggiorna le moto visualizzate (limite di 12)
+const updateDisplayedMotos = () => {
+  displayedMotos.value = filteredMotos.value.slice(0, displayedLimit)
+}
+
 // Filter motos
 const filterMotos = () => {
-  if (!searchQuery.value) {
+  const query = searchQuery.value.toLowerCase().trim()
+  
+  if (!query) {
+    // Se non c'è query, mostra tutte le moto caricate
     filteredMotos.value = motos.value
-    return
+  } else {
+    // Se c'è una query di ricerca, filtra le moto
+    filteredMotos.value = motos.value.filter(moto => {
+      const marca = (moto.marca || '').toLowerCase()
+      const modello = (moto.modello || '').toLowerCase()
+      const allestimento = (moto.allestimento || '').toLowerCase()
+      const categoria = (moto.categoria || '').toLowerCase()
+      
+      // Cerca in marca, modello, allestimento e categoria
+      return marca.includes(query) ||
+             modello.includes(query) ||
+             allestimento.includes(query) ||
+             categoria.includes(query) ||
+             // Cerca anche nella combinazione marca + modello
+             `${marca} ${modello}`.includes(query) ||
+             // Cerca nella combinazione marca + modello + allestimento
+             `${marca} ${modello} ${allestimento}`.includes(query)
+    })
   }
   
-  const query = searchQuery.value.toLowerCase()
-  filteredMotos.value = motos.value.filter(moto => 
-    moto.marca.toLowerCase().includes(query) ||
-    moto.modello.toLowerCase().includes(query) ||
-    moto.categoria.toLowerCase().includes(query)
-  )
+  // Limita a 12 moto visualizzate
+  updateDisplayedMotos()
 }
 
 // Select moto
@@ -379,6 +476,18 @@ const selectMoto = (moto) => {
   selectedMoto.value = moto
   // Pre-fill some data
   formData.value.prezzoConcessionario = moto.prezzo
+}
+
+// Handle stato consegna change
+const handleStatoConsegnaChange = () => {
+  if (formData.value.statoConsegna !== 'in_arrivo') {
+    formData.value.dataArrivo = null
+  }
+}
+
+// Get today date in YYYY-MM-DD format
+const getTodayDate = () => {
+  return new Date().toISOString().split('T')[0]
 }
 
 // Add foto
@@ -414,20 +523,44 @@ const submitForm = async () => {
   loading.value = true
   
   try {
+    // Validazione colori
+    if (!formData.value.colori || formData.value.colori.length === 0) {
+      alert('Seleziona almeno un colore disponibile')
+      return
+    }
+
+    // Validazione data arrivo se stato è "in_arrivo"
+    if (formData.value.statoConsegna === 'in_arrivo' && !formData.value.dataArrivo) {
+      alert('Inserisci la data di arrivo prevista per le moto in arrivo')
+      return
+    }
+
     // Prepara i dati per l'API
+    // Assicurati che l'ID sia nel formato corretto (stringa)
+    const motoId = selectedMoto.value.id || selectedMoto.value._id
+    if (!motoId) {
+      console.error('❌ ID moto non valido:', selectedMoto.value)
+      alert('Errore: ID moto non valido. Ricarica la pagina e riprova.')
+      return
+    }
+
     const motoData = {
-      moto_id: selectedMoto.value.id,
+      moto_id: String(motoId), // Converti esplicitamente a stringa
       prezzo_speciale: formData.value.prezzoConcessionario,
       quantita: formData.value.quantita,
-      colore: formData.value.colore,
-      promozioni: JSON.stringify(formData.value.promozioni),
-      foto_principale: formData.value.fotoPrincipale,
-      foto_gallery: JSON.stringify(formData.value.fotoGallery.filter(url => url.trim())),
-      note: formData.value.note,
-      tasso_interesse: formData.value.tassoInteresse,
-      durata_mesi: formData.value.durataMesi,
-      anticipo_percentuale: formData.value.anticipoPercentuale,
-      offerte_finanziamento: JSON.stringify(formData.value.offerteFinanziamento)
+      colore: formData.value.colori.length > 0 ? formData.value.colori[0] : null, // Mantenuto per compatibilità
+      colori: formData.value.colori, // Array di colori
+      stato_consegna: formData.value.statoConsegna,
+      data_arrivo: formData.value.statoConsegna === 'in_arrivo' ? formData.value.dataArrivo : null,
+      km_zero: formData.value.kmZero || false,
+      promozioni: formData.value.promozioni, // Oggetto direttamente, non stringa JSON
+      foto_principale: formData.value.fotoPrincipale || null,
+      foto_gallery: formData.value.fotoGallery.filter(url => url.trim()), // Array direttamente, non stringa JSON
+      note: formData.value.note || null,
+      tasso_interesse: formData.value.tassoInteresse || null,
+      durata_mesi: formData.value.durataMesi || null,
+      anticipo_percentuale: formData.value.anticipoPercentuale || null,
+      offerte_finanziamento: formData.value.offerteFinanziamento // Oggetto direttamente, non stringa JSON
     }
     
     console.log('📝 Dati da inviare all\'API:', motoData)
@@ -463,7 +596,22 @@ const submitForm = async () => {
     
   } catch (error) {
     console.error('❌ Errore nell\'aggiunta della moto:', error)
-    alert('Errore nell\'aggiunta della moto. Riprova.')
+    console.error('❌ Error details:', error.data)
+    console.error('❌ Error message:', error.message)
+    console.error('❌ Error response:', error.response)
+    
+    // Mostra un messaggio di errore più dettagliato
+    let errorMessage = 'Errore nell\'aggiunta della moto. Riprova.'
+    
+    if (error.data?.error) {
+      errorMessage = error.data.error
+    } else if (error.message) {
+      errorMessage = error.message
+    } else if (error.response?.data?.error) {
+      errorMessage = error.response.data.error
+    }
+    
+    alert(errorMessage)
   } finally {
     console.log('🏁 Form completato, loading = false')
     loading.value = false

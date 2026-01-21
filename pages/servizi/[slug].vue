@@ -36,7 +36,7 @@
           </div>
         </div>
 
-        <!-- Filtro Città - DROPDOWN (come moto nuove) -->
+        <!-- Filtro Città e Ordinamento - DROPDOWN (come moto nuove) -->
         <div class="mb-6">
           <div class="bg-gray-50 border border-gray-200 rounded-xl p-4">
             <h3 class="text-lg font-semibold text-gray-900 mb-3 flex items-center gap-2">
@@ -61,6 +61,25 @@
                 >
                   {{ cittaData.citta }} ({{ cittaData.count }})
                 </option>
+              </select>
+            </div>
+            
+            <!-- Ordinamento -->
+            <div class="mb-3">
+              <label class="block text-sm font-semibold text-gray-900 mb-2 flex items-center gap-2">
+                <svg class="w-5 h-5 text-[#90c149]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12"></path>
+                </svg>
+                Ordina per
+              </label>
+              <select 
+                v-model="sortBy"
+                class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#90c149] focus:border-transparent"
+              >
+                <option value="rating">Rating (miglior voto e più recensioni)</option>
+                <option value="numero_recensioni">Numero di recensioni (più recensioni)</option>
+                <option value="rating_medio">Voto medio (più alto)</option>
+                <option value="nome">Nome (A-Z)</option>
               </select>
             </div>
             
@@ -150,8 +169,13 @@
                     </div>
                   </div>
                   <div class="text-right">
-                    <div class="text-lg md:text-2xl font-bold mb-1">⭐ 4.8</div>
-                    <div class="text-xs md:text-sm opacity-90">Rating</div>
+                    <div v-if="concessionario.rating_medio !== null && concessionario.rating_medio !== undefined" class="text-lg md:text-2xl font-bold mb-1">
+                      ⭐ {{ concessionario.rating_medio.toFixed(1) }}
+                    </div>
+                    <div v-else class="text-lg md:text-2xl font-bold mb-1">⭐ -</div>
+                    <div class="text-xs md:text-sm opacity-90">
+                      {{ concessionario.numero_recensioni || 0 }} recensioni
+                    </div>
                   </div>
                 </div>
               </div>
@@ -341,6 +365,7 @@ const showContactModal = ref(false)
 const showAppointmentModal = ref(false)
 const selectedConcessionario = ref(null)
 const showPhoneNumbers = ref({})
+const sortBy = ref('rating') // Default: ordina per rating (voto medio + numero recensioni)
 
 // Computed: crea oggetto servizio per il concessionario selezionato
 const servizioConcessionario = computed(() => {
@@ -415,8 +440,49 @@ const onCityChange = () => {
 
 const concessionariFiltrati = computed(() => {
   if (!servizio.value?.concessionari) return []
-  if (!cittaSelezionata.value) return servizio.value.concessionari
-  return servizio.value.concessionari.filter(c => c.citta === cittaSelezionata.value)
+  
+  let filtered = [...servizio.value.concessionari]
+  
+  // Filtro per città
+  if (cittaSelezionata.value) {
+    filtered = filtered.filter(c => c.citta === cittaSelezionata.value)
+  }
+  
+  // Ordinamento
+  filtered.sort((a, b) => {
+    switch (sortBy.value) {
+      case 'rating':
+        // Ordina per rating: prima per numero recensioni (decrescente), poi per voto medio (decrescente) come tie-breaker
+        const ratingA = (a.rating_medio !== null && a.rating_medio !== undefined) ? Number(a.rating_medio) : -Infinity
+        const ratingB = (b.rating_medio !== null && b.rating_medio !== undefined) ? Number(b.rating_medio) : -Infinity
+        const recensioniA = Number(a.numero_recensioni) || 0
+        const recensioniB = Number(b.numero_recensioni) || 0
+        
+        // PRIMA ordina per numero recensioni (decrescente) - chi ha più recensioni in cima
+        if (recensioniB !== recensioniA) {
+          return recensioniB - recensioniA
+        }
+        // Se le recensioni sono uguali, ordina per voto medio (decrescente) come tie-breaker
+        return ratingB - ratingA
+      case 'numero_recensioni':
+        // Ordina per numero di recensioni (decrescente)
+        const recensioniA2 = a.numero_recensioni || 0
+        const recensioniB2 = b.numero_recensioni || 0
+        return recensioniB2 - recensioniA2
+      case 'rating_medio':
+        // Ordina per voto medio (decrescente)
+        const ratingA3 = a.rating_medio || 0
+        const ratingB3 = b.rating_medio || 0
+        return ratingB3 - ratingA3
+      case 'nome':
+        // Ordina per nome (crescente)
+        return (a.nome || '').localeCompare(b.nome || '')
+      default:
+        return 0
+    }
+  })
+  
+  return filtered
 })
 
 // Methods

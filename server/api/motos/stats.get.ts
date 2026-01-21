@@ -23,10 +23,10 @@ export default defineEventHandler(async (event) => {
       marca: (query.marca as string) || '',
       modello: (query.modello as string) || '',
       allestimento: (query.allestimento as string) || '',
-      citta: (query.citta as string) || ''
+      provincia: (query.provincia as string) || ''
     }
 
-    const normalizeCityKey = (value: any) => (value || '').toString().trim().toLowerCase()
+    const normalizeLocationKey = (value: any) => (value || '').toString().trim().toLowerCase()
 
     const normalizeCilindrata = (cilindrata: any, modello: any = ''): number | null => {
       if (!cilindrata && !modello) return null
@@ -135,7 +135,7 @@ export default defineEventHandler(async (event) => {
         marche: [],
         modelli: [],
         allestimenti: [],
-        citta: []
+        provincia: []
       }
     }
     
@@ -145,12 +145,17 @@ export default defineEventHandler(async (event) => {
     // Recupera le righe di collegamento moto-concessionari (moto_id è UUID -> chunk per evitare URL troppo lungo)
     let linkRows: any[] = []
     const chunkSize = 75
+    console.log(`🔍 Recupero collegamenti per ${motoIds.length} moto (in chunk da ${chunkSize})`)
+    
     try {
       for (let i = 0; i < motoIds.length; i += chunkSize) {
         const chunk = motoIds.slice(i, i + chunkSize)
+        // Recupera TUTTI i collegamenti (sia manuali che automatici)
+        // Non filtrare per disponibile nella query: filtriamo dopo per includere anche NULL
+        // Non filtrare per selezionata_manualmente: vogliamo tutte le moto collegate per le statistiche
         const { data: linkData, error: linkError } = await supabase
           .from('moto_concessionari')
-          .select('moto_id, concessionario_id')
+          .select('moto_id, concessionario_id, disponibile')
           .in('moto_id', chunk)
         
         if (linkError) {
@@ -159,8 +164,10 @@ export default defineEventHandler(async (event) => {
         }
         if (linkData && linkData.length) {
           linkRows.push(...linkData)
+          console.log(`✅ Chunk ${i / chunkSize + 1}: recuperati ${linkData.length} collegamenti`)
         }
       }
+      console.log(`📊 Totale collegamenti recuperati: ${linkRows.length}`)
     } catch (err) {
       console.error('❌ Errore fetch moto_concessionari stats, proseguo senza città collegate:', err)
       linkRows = []
@@ -168,16 +175,39 @@ export default defineEventHandler(async (event) => {
     
     // Recupera i concessionari coinvolti in una singola query (solo quelli collegati alle moto)
     const concessionarioIds = [...new Set((linkRows || []).map(r => r.concessionario_id).filter(Boolean))]
+    console.log(`🔍 Trovati ${concessionarioIds.length} concessionari unici collegati alle moto`)
+    
     let concessionariById = new Map()
     if (concessionarioIds.length > 0) {
+      // NON filtrare per status='active': vogliamo includere TUTTI i concessionari collegati per le statistiche
+      // Il filtro status verrà applicato solo quando mostriamo le moto, non per le statistiche
       const { data: concessionari, error: concError } = await supabase
         .from('concessionari')
-        .select('id, citta, status')
+        .select('id, citta, provincia, regione, status')
         .in('id', concessionarioIds)
-        .eq('status', 'active')
       
       if (concessionari) {
-        concessionariById = new Map(concessionari.map(c => [c.id, c]))
+        // Include sia 'active' che 'pending' per le statistiche (così vediamo anche quelli importati)
+        // Escludi solo quelli con status esplicitamente 'inactive' o 'suspended'
+        const concessionariValidi = concessionari.filter(c => 
+          c.status === 'active' || c.status === 'pending'
+        )
+        const concessionariNonValidi = concessionari.filter(c => 
+          c.status !== 'active' && c.status !== 'pending'
+        )
+        const concessionariSenzaCitta = concessionari.filter(c => !c.citta || c.citta.trim() === '')
+        
+        concessionariById = new Map(concessionariValidi.map(c => [c.id, c]))
+        
+        console.log(`✅ Recuperati ${concessionariValidi.length} concessionari validi (active/pending) su ${concessionari.length} totali`)
+        if (concessionariNonValidi.length > 0) {
+          console.warn(`⚠️ ${concessionariNonValidi.length} concessionari con status non valido esclusi:`, 
+            [...new Set(concessionariNonValidi.map(c => c.status))])
+        }
+        if (concessionariSenzaCitta.length > 0) {
+          console.warn(`⚠️ ${concessionariSenzaCitta.length} concessionari senza città:`, 
+            concessionariSenzaCitta.slice(0, 5).map(c => ({ id: c.id, status: c.status })))
+        }
       }
       if (concError) {
         console.error('❌ Error loading concessionari stats:', concError)
@@ -187,7 +217,7 @@ export default defineEventHandler(async (event) => {
       // Fallback: carica tutte le città dai concessionari attivi
       const { data: allConcessionari, error: allConcError } = await supabase
         .from('concessionari')
-        .select('id, citta, status')
+        .select('id, citta, provincia, regione, status')
         .eq('status', 'active')
       
       if (allConcessionari && !allConcError) {
@@ -202,88 +232,179 @@ export default defineEventHandler(async (event) => {
     const marche = {}
     const modelli = {}
     const allestimenti = {}
-    const citta = {}
+    const provincia = {}
 
-    // Prepara mappa moto_id -> set città (normalized) e label città
-    const cityLabelByKey = new Map<string, string>()
-    const citiesByMotoId = new Map<string, Set<string>>()
+    // Prepara mappe per localizzazione (solo provincia)
+    const provinciaLabelByKey = new Map<string, string>()
+    const provinceByMotoId = new Map<string, Set<string>>()
+    
+    let linkRowsProcessed = 0
+    let linkRowsSkippedDisponibile = 0
+    let linkRowsSkippedNoConc = 0
+    let linkRowsSkippedNoProvincia = 0
+    let linkRowsAdded = 0
+    
     if (linkRows && linkRows.length > 0) {
       linkRows.forEach(item => {
+        linkRowsProcessed++
+        
+        // Include tutte le moto con disponibile = true o NULL (sia ordinabili che in pronta consegna)
+        // NULL viene considerato come "disponibile" per compatibilità con moto collegate automaticamente
+        const isDisponibile = item.disponibile !== false && item.disponibile !== 'false' && item.disponibile !== 0
+        if (!isDisponibile) {
+          linkRowsSkippedDisponibile++
+          return
+        }
+        
         const conc = item.concessionario_id ? concessionariById.get(item.concessionario_id) : null
-        if (!conc) return
-        const rawCity = (conc.citta || '').toString().trim()
-        if (!rawCity) return
-        const cityKey = rawCity.toLowerCase()
-        if (!cityLabelByKey.has(cityKey)) cityLabelByKey.set(cityKey, rawCity)
+        if (!conc) {
+          linkRowsSkippedNoConc++
+          // Log solo i primi 3 per debug
+          if (linkRowsSkippedNoConc <= 3) {
+            console.warn(`⚠️ Collegamento senza concessionario attivo: moto_id=${item.moto_id}, concessionario_id=${item.concessionario_id}`)
+          }
+          return
+        }
+        
+        const rawProvincia = (conc.provincia || '').toString().trim()
+        
+        if (!rawProvincia) {
+          linkRowsSkippedNoProvincia++
+          // Log solo i primi 3 per debug
+          if (linkRowsSkippedNoProvincia <= 3) {
+            console.warn(`⚠️ Concessionario senza provincia: id=${conc.id}, status=${conc.status}`)
+          }
+          return
+        }
+        
         const motoId = item.moto_id?.toString()
         if (!motoId) return
-        if (!citiesByMotoId.has(motoId)) citiesByMotoId.set(motoId, new Set())
-        citiesByMotoId.get(motoId)!.add(cityKey)
+        
+        // Provincia
+        const provinciaKey = rawProvincia.toLowerCase()
+        if (!provinciaLabelByKey.has(provinciaKey)) provinciaLabelByKey.set(provinciaKey, rawProvincia)
+        if (!provinceByMotoId.has(motoId)) provinceByMotoId.set(motoId, new Set())
+        provinceByMotoId.get(motoId)!.add(provinciaKey)
+        
+        linkRowsAdded++
       })
+      
+      console.log(`📊 Statistiche localizzazione: ${linkRowsProcessed} collegamenti processati, ${linkRowsAdded} localizzazioni aggiunte, ${linkRowsSkippedDisponibile} saltati (non disponibili), ${linkRowsSkippedNoConc} saltati (concessionario non attivo), ${linkRowsSkippedNoProvincia} saltati (senza provincia)`)
+      console.log(`📍 Province: ${provinciaLabelByKey.size}`)
+    } else {
+      console.warn('⚠️ Nessun collegamento moto-concessionari trovato. Uso fallback: province dai concessionari attivi.')
+      
+      // FALLBACK: Se non ci sono collegamenti, mostra le province direttamente dai concessionari attivi
+      // Questo è utile quando la sincronizzazione non è ancora stata eseguita
+      if (concessionariById.size === 0 && concessionarioIds.length === 0) {
+        // Se non abbiamo recuperato nessun concessionario, recuperali tutti quelli attivi con marche
+        const { data: allActiveConcessionari, error: allActiveError } = await supabase
+          .from('concessionari')
+          .select('id, provincia, status, marchi_trattati')
+          .or('status.eq.active,status.eq.pending')
+          .not('provincia', 'is', null)
+          .neq('provincia', '')
+        
+        if (allActiveConcessionari && !allActiveError) {
+          // Filtra solo quelli con marche selezionate
+          const concessionariConMarche = allActiveConcessionari.filter(c => 
+            c.marchi_trattati && Array.isArray(c.marchi_trattati) && c.marchi_trattati.length > 0
+          )
+          
+          concessionariById = new Map(concessionariConMarche.map(c => [c.id, c]))
+          
+          // Aggiungi le localizzazioni direttamente alle mappe
+          concessionariConMarche.forEach(conc => {
+            const rawProvincia = (conc.provincia || '').toString().trim()
+            
+            if (rawProvincia) {
+              const provinciaKey = rawProvincia.toLowerCase()
+              if (!provinciaLabelByKey.has(provinciaKey)) {
+                provinciaLabelByKey.set(provinciaKey, rawProvincia)
+              }
+            }
+          })
+          
+          console.log(`✅ Fallback: recuperate ${concessionariConMarche.length} concessionari attivi con marche, ${provinciaLabelByKey.size} province`)
+        }
+      } else {
+        // Se abbiamo già recuperato i concessionari, aggiungi le loro localizzazioni
+        concessionariById.forEach((conc, id) => {
+          const rawProvincia = (conc.provincia || '').toString().trim()
+          
+          if (rawProvincia) {
+            const provinciaKey = rawProvincia.toLowerCase()
+            if (!provinciaLabelByKey.has(provinciaKey)) {
+              provinciaLabelByKey.set(provinciaKey, rawProvincia)
+            }
+          }
+        })
+        console.log(`✅ Fallback: aggiunte ${provinciaLabelByKey.size} province dai concessionari già recuperati`)
+      }
     }
 
     const filtroCilindrata = filters.cilindrata ? parseInt(filters.cilindrata) : null
-    const filtroCittaKey = filters.citta ? normalizeCityKey(filters.citta) : ''
+    const filtroProvinciaKey = filters.provincia ? normalizeLocationKey(filters.provincia) : ''
 
-    const motoMatches = (moto: any, ignoreKey: keyof typeof filters) => {
-      if (ignoreKey !== 'categoria' && filters.categoria && moto.categoria !== filters.categoria) return false
-
-      if (ignoreKey !== 'cilindrata' && filtroCilindrata) {
-        const ccNorm = normalizeCilindrata(moto.cilindrata, moto.modello)
-        if (ccNorm !== filtroCilindrata) return false
-      }
-
-      if (ignoreKey !== 'marca' && filters.marca && moto.marca !== filters.marca) return false
-      if (ignoreKey !== 'modello' && filters.modello && moto.modello !== filters.modello) return false
-      if (ignoreKey !== 'allestimento' && filters.allestimento && moto.allestimento !== filters.allestimento) return false
-
-      if (ignoreKey !== 'citta' && filtroCittaKey) {
-        const motoId = moto.id?.toString()
-        const set = motoId ? citiesByMotoId.get(motoId) : null
-        if (!set || !set.has(filtroCittaKey)) return false
-      }
-
+    // Ottimizzazione: calcola tutte le statistiche in un'unica passata
+    // Funzione helper efficiente con early return
+    const matchesFilters = (moto: any, provinceSet: Set<string> | null, ccNorm: number | null, excludeKey: string): boolean => {
+      if (excludeKey !== 'categoria' && filters.categoria && moto.categoria !== filters.categoria) return false
+      if (excludeKey !== 'cilindrata' && filtroCilindrata && ccNorm !== filtroCilindrata) return false
+      if (excludeKey !== 'marca' && filters.marca && moto.marca !== filters.marca) return false
+      if (excludeKey !== 'modello' && filters.modello && moto.modello !== filters.modello) return false
+      if (excludeKey !== 'allestimento' && filters.allestimento && moto.allestimento !== filters.allestimento) return false
+      if (excludeKey !== 'provincia' && filtroProvinciaKey && (!provinceSet || !provinceSet.has(filtroProvinciaKey))) return false
       return true
     }
     
-    // Conteggi sincronizzati: ogni dimensione ignora il proprio filtro, ma applica tutti gli altri
+    // Pre-calcola i valori che vengono usati più volte per ogni moto
     motos.forEach(moto => {
-      // categorie
-      if (motoMatches(moto, 'categoria') && moto.categoria) {
+      const motoId = moto.id?.toString()
+      const provinceSet = motoId ? provinceByMotoId.get(motoId) : null
+      const ccNorm = normalizeCilindrata(moto.cilindrata, moto.modello)
+      
+      // Calcola i match per ogni dimensione (ognuna esclude se stessa)
+      const matchesCategoria = matchesFilters(moto, provinceSet, ccNorm, 'categoria')
+      const matchesMarca = matchesFilters(moto, provinceSet, ccNorm, 'marca')
+      const matchesModello = matchesFilters(moto, provinceSet, ccNorm, 'modello')
+      const matchesAllestimento = matchesFilters(moto, provinceSet, ccNorm, 'allestimento')
+      const matchesCilindrata = matchesFilters(moto, provinceSet, ccNorm, 'cilindrata')
+      const matchesProvincia = matchesFilters(moto, provinceSet, ccNorm, 'provincia')
+      
+      // Aggiorna i conteggi solo se matcha
+      if (matchesCategoria && moto.categoria) {
         categories[moto.categoria] = (categories[moto.categoria] || 0) + 1
       }
-      // marche
-      if (motoMatches(moto, 'marca') && moto.marca) {
+      if (matchesMarca && moto.marca) {
         marche[moto.marca] = (marche[moto.marca] || 0) + 1
       }
-      // modelli
-      if (motoMatches(moto, 'modello') && moto.modello) {
+      if (matchesModello && moto.modello) {
         modelli[moto.modello] = (modelli[moto.modello] || 0) + 1
       }
-      // allestimenti
-      if (motoMatches(moto, 'allestimento') && moto.allestimento) {
+      if (matchesAllestimento && moto.allestimento) {
         allestimenti[moto.allestimento] = (allestimenti[moto.allestimento] || 0) + 1
       }
-      // cilindrate
-      if (motoMatches(moto, 'cilindrata')) {
-        const ccNorm = normalizeCilindrata(moto.cilindrata, moto.modello)
-        if (ccNorm) {
-          cilindrate[ccNorm] = (cilindrate[ccNorm] || 0) + 1
-        }
+      if (matchesCilindrata && ccNorm) {
+        cilindrate[ccNorm] = (cilindrate[ccNorm] || 0) + 1
       }
-      // città: conta le moto per ogni città disponibile, applicando gli altri filtri (ignorando città)
-      if (motoMatches(moto, 'citta')) {
-        const motoId = moto.id?.toString()
-        const set = motoId ? citiesByMotoId.get(motoId) : null
-        if (set && set.size > 0) {
-          set.forEach(cityKey => {
-            const label = cityLabelByKey.get(cityKey) || cityKey
-            citta[label] = (citta[label] || 0) + 1
-          })
-        }
+      if (matchesProvincia && provinceSet && provinceSet.size > 0) {
+        provinceSet.forEach(provinciaKey => {
+          const label = provinciaLabelByKey.get(provinciaKey) || provinciaKey
+          provincia[label] = (provincia[label] || 0) + 1
+        })
       }
     })
     
+    // Se non ci sono localizzazioni nel conteggio ma abbiamo localizzazioni disponibili (fallback),
+    // aggiungile con count 0 così appaiono comunque nel filtro
+    if (Object.keys(provincia).length === 0 && provinciaLabelByKey.size > 0) {
+      provinciaLabelByKey.forEach((label) => {
+        provincia[label] = 0
+      })
+      console.log(`✅ Aggiunte ${provinciaLabelByKey.size} province al filtro (senza conteggio, in attesa di sincronizzazione)`)
+    }
+
     return {
       categorie: Object.entries(categories)
         .map(([name, count]) => ({ name, count }))
@@ -300,7 +421,7 @@ export default defineEventHandler(async (event) => {
       allestimenti: Object.entries(allestimenti)
         .map(([name, count]) => ({ name, count }))
         .sort((a, b) => a.name.localeCompare(b.name)),
-      citta: Object.entries(citta)
+      provincia: Object.entries(provincia)
         .map(([name, count]) => ({ name, count }))
         .sort((a, b) => a.name.localeCompare(b.name))
     }

@@ -5,69 +5,24 @@
       
         <div v-if="loading" class="text-center py-12">
         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-[#90c149] mx-auto mb-4"></div>
-        <div class="text-lg text-gray-600">Caricamento moto...</div>
+        <div class="text-lg text-gray-600 font-bold">Caricamento moto...luca</div>
         </div>
         
       <div v-else-if="moto" class="w-full">
-        <!-- 1. Gallery Immagini - PRIMA COSA VISIBILE -->
-        <div 
-          v-if="tutteLeImmagini && tutteLeImmagini.length > 0" 
-          class="relative overflow-hidden w-full"
-          @mouseenter="stopAutoScroll"
-          @mouseleave="startAutoScroll"
-        >
-          <div class="flex transition-transform duration-500 ease-in-out" :style="{ transform: `translateX(-${currentImageIndex * 33.33}%)` }">
-              <div 
-                v-for="(immagine, index) in tutteLeImmagini" 
-                :key="index"
-              class="w-full md:w-1/3 flex-shrink-0 h-96 bg-gray-100"
-              >
-                <img 
-                  :src="immagine" 
-                  :alt="`${moto.marca} ${moto.modello} - Immagine ${index + 1}`"
-                class="w-full h-full object-cover cursor-pointer hover:scale-105 transition-transform duration-300"
-                @click="openImageModal(immagine)"
-                @error="handleImageError"
-                />
-            </div>
-          </div>
-  
-          <!-- Navigation Arrows -->
-          <button 
-            v-if="tutteLeImmagini.length > getVisibleImages()"
-            @click="previousImage"
-            class="absolute left-2 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-50 text-white p-2 rounded-full hover:bg-opacity-70 transition-all z-10"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
-            </svg>
-          </button>
-          <button 
-            v-if="tutteLeImmagini.length > getVisibleImages()"
-            @click="nextImage"
-            class="absolute right-2 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-50 text-white p-2 rounded-full hover:bg-opacity-70 transition-all z-10"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
-            </svg>
-          </button>
-  
-            <!-- Dots Indicator -->
-          <div v-if="tutteLeImmagini.length > getVisibleImages()" class="absolute bottom-2 left-1/2 transform -translate-x-1/2 flex gap-1 z-10">
-              <button 
-              v-for="(_, index) in getMaxIndex() + 1" 
-                :key="index"
-                @click="currentImageIndex = index"
-                :class="[
-                  'w-2 h-2 rounded-full transition-all',
-                  currentImageIndex === index 
-                    ? 'bg-white' 
-                    : 'bg-white bg-opacity-50 hover:bg-opacity-75'
-                ]"
-              ></button>
-              </div>
-            </div>
-  
+        <!-- 1. Gallery Immagini Moderna con Swipe -->
+        <ImageGallery
+          v-if="tutteLeImmagini && tutteLeImmagini.length > 0"
+          :key="`gallery-${moto._id}-${tutteLeImmagini.length}`"
+          :images="tutteLeImmagini"
+          :initial-index="currentImageIndex"
+          height="500px"
+          :show-navigation="true"
+          :show-dots="true"
+          :auto-play="false"
+          @image-click="openImageModal"
+          @index-change="handleGalleryIndexChange"
+        />
+
         <!-- Fallback Image -->
         <div v-else class="bg-gray-200 flex items-center justify-center h-96">
           <div class="text-center">
@@ -153,12 +108,24 @@
         <div id="concessionari" class="w-full bg-gray-50 py-6">
           <div class="max-w-7xl mx-auto px-4">
             <div class="text-center mb-4">
-              <h2 class="text-xl md:text-2xl font-bold text-gray-900 mb-2 flex items-center justify-center gap-2">
-                <svg class="w-5 h-5 md:w-6 md:h-6 text-[#90c149]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
-                </svg>
-                Concessionari Disponibili
-              </h2>
+              <div class="flex items-center justify-center gap-4 mb-2">
+                <h2 class="text-xl md:text-2xl font-bold text-gray-900 flex items-center gap-2">
+                  <svg class="w-5 h-5 md:w-6 md:h-6 text-[#90c149]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
+                  </svg>
+                  Concessionari Disponibili
+                </h2>
+                <button 
+                  v-if="concessionariFiltrati && concessionariFiltrati.length > 0"
+                  @click="showMap = !showMap"
+                  class="bg-[#90c149] text-white px-4 py-2 rounded-lg font-semibold text-sm hover:bg-[#7aa83f] transition-colors flex items-center gap-2"
+                >
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path>
+                  </svg>
+                  {{ showMap ? 'Nascondi Mappa' : 'Mostra Mappa' }}
+                </button>
+              </div>
               <p class="text-sm text-gray-600">Moto in pronta consegna</p>
             </div>
 
@@ -169,59 +136,86 @@
                 :key="concessionario._id"
                 class="bg-white rounded-lg shadow p-4 md:p-6 flex flex-col md:flex-row gap-4 md:gap-6 hover:shadow-lg transition-shadow"
               >
-                <!-- Colonna Sinistra: Immagine -->
-                <div class="flex-shrink-0">
+                <!-- Colonna Sinistra: Immagine (da Google Places se disponibile) -->
+                <div class="flex-shrink-0 relative">
                   <img 
-                    :src="concessionario.foto_principale || concessionario.immagineUrl || moto.immagineCopertina || 'https://via.placeholder.com/120x90'" 
+                    :src="getConcessionarioImage(concessionario)" 
                     :alt="`${concessionario.nome} - ${moto.marca} ${moto.modello}`"
                     class="w-32 h-24 object-cover rounded-lg"
-                    @error="$event.target.src='https://via.placeholder.com/120x90'"
+                    @error="handleImageError($event, concessionario)"
                   />
+                  <!-- Badge Google se ha foto Google -->
+                  <div 
+                    v-if="concessionario.foto_urls && concessionario.foto_urls.length > 0"
+                    class="absolute top-1 right-1 bg-blue-500 text-white text-xs px-1.5 py-0.5 rounded-full flex items-center gap-1"
+                    title="Foto da Google"
+                  >
+                    <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="white"/>
+                    </svg>
+                  </div>
                 </div>
 
                 <!-- Colonna Destra: Contenuto -->
                 <div class="flex-1 min-w-0">
-                  <!-- Nome Concessionario e Indirizzo -->
+                  <!-- Nome Concessionario (sempre visibile) - Priorità: nome_concessionario da Google, poi nome, poi ragione_sociale -->
                   <div class="mb-2">
                     <div class="flex items-start justify-between gap-2">
-                      <h3 class="text-lg md:text-xl font-bold text-gray-900">{{ concessionario.nome }}</h3>
-                      <!-- Stelle Recensioni -->
-                      <button 
-                        v-if="concessionario.numero_recensioni && concessionario.numero_recensioni > 0"
-                        @click="apriRecensioni(concessionario)"
-                        class="flex items-center gap-1 text-sm hover:opacity-80 transition-opacity"
-                      >
-                        <div class="flex items-center gap-0.5">
-                          <svg 
-                            v-for="i in 5" 
-                            :key="i"
-                            class="w-4 h-4"
-                            :class="i <= Math.round(concessionario.rating_medio || 0) ? 'text-yellow-400 fill-current' : 'text-gray-300'"
-                            fill="currentColor" 
-                            viewBox="0 0 20 20"
-                          >
-                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                          </svg>
+                      <h3 class="text-lg md:text-xl font-bold text-gray-900">{{ concessionario.nome_concessionario || concessionario.nome || concessionario.ragione_sociale }}</h3>
+                      <!-- Stelle Recensioni (sempre visibili) -->
+                      <div class="flex items-center gap-2">
+                        <!-- Stelle sempre visibili -->
+                        <div 
+                          :class="concessionario.recensioni_google || (concessionario.rating_medio !== null && concessionario.rating_medio !== undefined) ? 'cursor-pointer hover:opacity-80' : ''"
+                          @click="(concessionario.recensioni_google || concessionario.rating_medio !== null) ? apriRecensioni(concessionario) : null"
+                          class="flex items-center gap-1 text-sm"
+                        >
+                          <div class="flex items-center gap-0.5">
+                            <svg 
+                              v-for="i in 5" 
+                              :key="i"
+                              class="w-4 h-4"
+                              :class="i <= Math.round(concessionario.rating_medio || 0) ? 'text-yellow-400 fill-current' : 'text-gray-300'"
+                              fill="currentColor" 
+                              viewBox="0 0 20 20"
+                            >
+                              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                            </svg>
+                          </div>
+                          <!-- Recensioni: sempre mostrare se disponibili dalla cache Google Places -->
+                          <template v-if="concessionario.rating_medio !== null && concessionario.rating_medio !== undefined">
+                            <span class="text-gray-700 font-medium">{{ concessionario.rating_medio.toFixed(1) }}</span>
+                            <span class="text-gray-500 text-xs">({{ concessionario.numero_recensioni || 0 }})</span>
+                          </template>
+                          <template v-else-if="concessionario.numero_recensioni !== null && concessionario.numero_recensioni !== undefined && concessionario.numero_recensioni > 0">
+                            <!-- Se ci sono recensioni ma non rating, mostra 0.0 -->
+                            <span class="text-gray-700 font-medium">0.0</span>
+                            <span class="text-gray-500 text-xs">({{ concessionario.numero_recensioni }})</span>
+                          </template>
+                          <template v-else-if="concessionario.numero_recensioni === 0">
+                            <!-- Mostra anche se 0 recensioni -->
+                            <span class="text-gray-700 font-medium">0.0</span>
+                            <span class="text-gray-400 text-xs">(0)</span>
+                          </template>
+                          <span v-else class="text-gray-400 text-xs">Nessuna recensione</span>
                         </div>
-                        <span class="text-gray-700 font-medium">{{ concessionario.rating_medio?.toFixed(1) || '0.0' }}</span>
-                        <span class="text-gray-500 text-xs">({{ concessionario.numero_recensioni }})</span>
-                      </button>
-                      <div 
-                        v-else
-                        class="flex items-center gap-1 text-sm text-gray-400"
-                      >
-                        <div class="flex items-center gap-0.5">
-                          <svg 
-                            v-for="i in 5" 
-                            :key="i"
-                            class="w-4 h-4 text-gray-300"
-                            fill="currentColor" 
-                            viewBox="0 0 20 20"
-                          >
-                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                        <!-- Badge Recensioni Google Verificate -->
+                        <a 
+                          v-if="concessionario.recensioni_google && concessionario.google_place_id"
+                          :href="`https://www.google.com/maps/place/?q=place_id:${concessionario.google_place_id}`"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full text-xs font-medium hover:bg-blue-100 transition-colors"
+                          title="Vedi recensioni su Google"
+                        >
+                          <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                            <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                            <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                            <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
                           </svg>
-                        </div>
-                        <span class="text-xs">Nessuna recensione</span>
+                          <span>Google</span>
+                        </a>
                       </div>
                     </div>
                     <div class="flex items-start gap-2 mt-1">
@@ -230,19 +224,60 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
                       </svg>
                       <div class="flex-1">
-                        <p class="text-sm text-gray-600">
-                          <span v-if="concessionario.via">{{ concessionario.via }}, </span>
-                          {{ concessionario.citta }}, {{ concessionario.provincia }}
+                        <!-- Indirizzo completo: SEMPRE da Google Places cache se disponibile -->
+                        <p class="text-sm text-gray-600 font-medium">
+                          <!-- PRIORITÀ ASSOLUTA: Usa sempre indirizzo_completo dalla cache Google Places se presente -->
+                          <template v-if="concessionario.indirizzo_completo && concessionario.indirizzo_completo.trim()">
+                            {{ concessionario.indirizzo_completo }}
+                          </template>
+                          <template v-else>
+                            <!-- Fallback: costruisci indirizzo da tutti i campi disponibili -->
+                            <span v-if="concessionario.via">{{ concessionario.via }}</span>
+                            <template v-if="concessionario.cap">
+                              <span v-if="concessionario.via">, </span>{{ concessionario.cap }}
+                            </template>
+                            <template v-if="concessionario.citta">
+                              <span v-if="concessionario.via || concessionario.cap">, </span>{{ concessionario.citta }}
+                            </template>
+                            <template v-if="concessionario.provincia">
+                              <span v-if="concessionario.via || concessionario.cap || concessionario.citta">, </span>{{ concessionario.provincia }}
+                            </template>
+                            <template v-if="!concessionario.via && !concessionario.cap && !concessionario.citta && !concessionario.provincia">
+                              <span class="text-gray-400">Indirizzo non disponibile</span>
+                            </template>
+                          </template>
                         </p>
-                        <button 
-                          @click="apriMappa(concessionario)"
-                          class="text-xs text-[#90c149] hover:text-[#7aa83f] mt-1 flex items-center gap-1"
-                        >
-                          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path>
-                          </svg>
-                          Visualizza sulla mappa
-                        </button>
+                        <div class="flex items-center gap-3 mt-2 flex-wrap">
+                          <button 
+                            @click="apriMappa(concessionario)"
+                            class="text-xs text-[#90c149] hover:text-[#7aa83f] flex items-center gap-1"
+                          >
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path>
+                            </svg>
+                            Visualizza sulla mappa
+                          </button>
+                          <!-- Bottone Mostra Numero nella sezione indirizzo: mostra sempre se telefono è presente -->
+                          <button 
+                            v-if="concessionario.telefono && concessionario.telefono.trim()"
+                            @click="mostraNumero(concessionario)"
+                            class="text-xs text-[#90c149] hover:text-[#7aa83f] flex items-center gap-1"
+                          >
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                            </svg>
+                            <span v-if="!showPhoneNumbers[concessionario._id || concessionario.id]">Mostra Numero</span>
+                            <a v-else :href="`tel:${concessionario.telefono}`" class="font-mono text-[#90c149] hover:underline">{{ concessionario.telefono }}</a>
+                          </button>
+                          <!-- Coordinate se disponibili -->
+                          <span v-if="concessionario.coordinate_lat && concessionario.coordinate_lng" class="text-xs text-gray-500 flex items-center gap-1">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                            </svg>
+                            {{ concessionario.coordinate_lat.toFixed(6) }}, {{ concessionario.coordinate_lng.toFixed(6) }}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -341,6 +376,18 @@
                       </svg>
                       Appuntamento
                     </button>
+                    <a 
+                      v-if="concessionario.sito_web"
+                      :href="concessionario.sito_web"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="bg-gray-100 text-gray-700 border-2 border-gray-300 px-4 py-2 rounded-lg font-semibold text-sm hover:bg-gray-200 transition-colors flex items-center gap-2"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9v-9m0-9v9"></path>
+                      </svg>
+                      Sito Web
+                    </a>
                     <button 
                       v-if="concessionario.telefono"
                       @click="mostraNumero(concessionario)"
@@ -350,7 +397,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
                       </svg>
                       <span v-if="!showPhoneNumbers[concessionario._id || concessionario.id]">Mostra Numero</span>
-                      <span v-else class="font-mono">{{ concessionario.telefono }}</span>
+                      <a v-else :href="`tel:${concessionario.telefono}`" class="font-mono text-[#90c149] hover:underline">{{ concessionario.telefono }}</a>
                     </button>
                     <NuxtLink 
                       :to="`/concessionario/${concessionario.id || concessionario._id}`"
@@ -370,6 +417,7 @@
               <p class="text-gray-500 text-sm">Nessun concessionario disponibile per questa moto al momento.</p>
             </div>
           </div>
+          
         </div>
   
       <!-- Modal Specifiche Tecniche -->
@@ -657,10 +705,20 @@
           <!-- Header Modal -->
           <div class="p-4 border-b border-gray-200 flex items-center justify-between">
             <div>
-              <h3 class="text-lg font-bold text-gray-900">{{ selectedConcessionarioForMap.nome }}</h3>
+              <h3 class="text-lg font-bold text-gray-900">{{ selectedConcessionarioForMap.nome_concessionario || selectedConcessionarioForMap.ragione_sociale || selectedConcessionarioForMap.nome }}</h3>
               <p class="text-sm text-gray-600 mt-1">
-                <span v-if="selectedConcessionarioForMap.via">{{ selectedConcessionarioForMap.via }}, </span>
-                {{ selectedConcessionarioForMap.citta }}, {{ selectedConcessionarioForMap.provincia }}
+                <template v-if="selectedConcessionarioForMap.indirizzo_completo">
+                  {{ selectedConcessionarioForMap.indirizzo_completo }}
+                </template>
+                <template v-else>
+                  <span v-if="selectedConcessionarioForMap.via">{{ selectedConcessionarioForMap.via }}{{ selectedConcessionarioForMap.citta || selectedConcessionarioForMap.provincia ? ', ' : '' }}</span>
+                  <template v-if="selectedConcessionarioForMap.citta || selectedConcessionarioForMap.provincia">
+                    {{ selectedConcessionarioForMap.citta }}{{ selectedConcessionarioForMap.citta && selectedConcessionarioForMap.provincia ? ', ' : '' }}{{ selectedConcessionarioForMap.provincia }}
+                  </template>
+                  <template v-if="selectedConcessionarioForMap.cap && (!selectedConcessionarioForMap.citta && !selectedConcessionarioForMap.provincia)">
+                    {{ selectedConcessionarioForMap.cap }}
+                  </template>
+                </template>
               </p>
             </div>
             <button 
@@ -703,6 +761,48 @@
         </div>
       </div>
 
+      <!-- Modal Mappa Concessionari Leaflet -->
+      <div 
+        v-if="showMap && concessionariFiltrati && concessionariFiltrati.length > 0" 
+        class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+        @click.self="showMap = false"
+      >
+        <div class="bg-white rounded-lg shadow-xl max-w-6xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+          <!-- Header Modal -->
+          <div class="p-4 border-b border-gray-200 flex items-center justify-between">
+            <div>
+              <h3 class="text-lg font-bold text-gray-900">Mappa Concessionari</h3>
+              <p class="text-sm text-gray-600 mt-1">
+                {{ concessionariFiltrati.length }} concessionari disponibili
+              </p>
+            </div>
+            <button 
+              @click="showMap = false"
+              class="text-gray-400 hover:text-gray-600 transition-colors"
+            >
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+              </svg>
+            </button>
+          </div>
+          
+          <!-- Mappa Leaflet -->
+          <div class="flex-1 relative" style="min-height: 500px;">
+            <ClientOnly>
+              <LeafletMap :concessionari="concessionariFiltrati" />
+              <template #fallback>
+                <div class="flex items-center justify-center h-full">
+                  <div class="text-center">
+                    <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-[#90c149] mx-auto mb-4"></div>
+                    <p class="text-gray-600">Caricamento mappa...</p>
+                  </div>
+                </div>
+              </template>
+            </ClientOnly>
+          </div>
+        </div>
+      </div>
+
       <!-- Modal Recensioni -->
       <div 
         v-if="showRecensioniModal && selectedConcessionario" 
@@ -713,7 +813,7 @@
           <!-- Header Modal -->
           <div class="p-4 border-b border-gray-200 flex items-center justify-between">
             <div>
-              <h3 class="text-lg font-bold text-gray-900">Recensioni - {{ selectedConcessionario.nome }}</h3>
+              <h3 class="text-lg font-bold text-gray-900">Recensioni - {{ selectedConcessionario.nome_concessionario || selectedConcessionario.ragione_sociale || selectedConcessionario.nome }}</h3>
               <div v-if="selectedConcessionario.rating_medio && selectedConcessionario.numero_recensioni" class="flex items-center gap-2 mt-1">
                 <div class="flex items-center gap-0.5">
                   <svg 
@@ -743,17 +843,53 @@
           
           <!-- Lista Recensioni -->
           <div class="flex-1 overflow-y-auto p-4">
-            <div v-if="loadingRecensioni" class="text-center py-8">
-              <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-[#90c149] mx-auto mb-2"></div>
-              <p class="text-gray-500 text-sm">Caricamento recensioni...</p>
+            <!-- Se ha recensioni Google, mostra link diretto a Google Maps -->
+            <div v-if="selectedConcessionario.recensioni_google && selectedConcessionario.google_place_id" class="text-center py-8">
+              <div class="mb-6">
+                <svg class="w-20 h-20 text-blue-500 mx-auto mb-4" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                  <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                  <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                  <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                </svg>
+                <h4 class="text-xl font-bold text-gray-900 mb-2">Recensioni Google</h4>
+                <p class="text-gray-600 mb-4">
+                  Visualizza tutte le recensioni su Google Maps per <strong>{{ selectedConcessionario.nome_concessionario || selectedConcessionario.nome || selectedConcessionario.ragione_sociale }}</strong>
+                </p>
+                <div v-if="selectedConcessionario.rating_medio && selectedConcessionario.numero_recensioni" class="flex items-center justify-center gap-2 mb-6">
+                  <div class="flex items-center gap-0.5">
+                    <svg 
+                      v-for="i in 5" 
+                      :key="i"
+                      class="w-6 h-6"
+                      :class="i <= Math.round(selectedConcessionario.rating_medio) ? 'text-yellow-400 fill-current' : 'text-gray-300'"
+                      fill="currentColor" 
+                      viewBox="0 0 20 20"
+                    >
+                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                    </svg>
+                  </div>
+                  <span class="text-2xl font-bold text-gray-900">{{ selectedConcessionario.rating_medio.toFixed(1) }}</span>
+                  <span class="text-gray-600">su {{ selectedConcessionario.numero_recensioni }} recensioni</span>
+                </div>
+                <a 
+                  :href="`https://www.google.com/maps/place/?q=place_id:${selectedConcessionario.google_place_id}`"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors shadow-lg hover:shadow-xl"
+                >
+                  <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+                  </svg>
+                  Apri recensioni su Google Maps
+                </a>
+                <p class="text-sm text-gray-500 mt-4">
+                  Le recensioni complete sono disponibili direttamente su Google Maps
+                </p>
+              </div>
             </div>
-            <div v-else-if="recensioni.length === 0" class="text-center py-8">
-              <svg class="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"></path>
-              </svg>
-              <p class="text-gray-500">Nessuna recensione disponibile</p>
-            </div>
-            <div v-else class="space-y-4">
+            <!-- Se non ha recensioni Google, mostra recensioni interne (se disponibili) -->
+            <div v-else-if="recensioni.length > 0" class="space-y-4">
               <div 
                 v-for="recensione in recensioni" 
                 :key="recensione.id"
@@ -791,6 +927,13 @@
                 <p v-if="recensione.commento" class="text-sm text-gray-700 whitespace-pre-wrap">{{ recensione.commento }}</p>
               </div>
             </div>
+            <!-- Nessuna recensione disponibile -->
+            <div v-else class="text-center py-8">
+              <svg class="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"></path>
+              </svg>
+              <p class="text-gray-500">Nessuna recensione disponibile</p>
+            </div>
           </div>
         </div>
       </div>
@@ -799,17 +942,19 @@
   </template>
   
   <script setup lang="ts">
-  import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+  import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
   import HeaderMenu from "@/components/HeaderMenu.vue"
   import UnifiedContactModal from "@/components/UnifiedContactModal.vue"
   import UnifiedAppointmentModal from "@/components/UnifiedAppointmentModal.vue"
   import MotoDetailModal from "@/components/MotoDetailModal.vue"
+  import ImageGallery from "@/components/ImageGallery.vue"
   
   // Types
   interface Concessionario {
     _id: string
     id?: string
     nome: string
+    nome_concessionario?: string // Nome da Google Places cache (displayName)
     citta: string
     provincia: string
     via?: string
@@ -826,6 +971,16 @@
     immagineUrl?: string
     rating_medio?: number
     numero_recensioni?: number
+    ragione_sociale?: string
+    cap?: string
+    google_place_id?: string
+    recensioni_google?: boolean
+    sito_web?: string
+    foto_urls?: string[] // Foto del profilo Google Places
+    orari_apertura?: any // Orari del negozio da Google Places
+    indirizzo_completo?: string // Indirizzo completo da Google Places
+    coordinate_lat?: number // Coordinate latitudine
+    coordinate_lng?: number // Coordinate longitudine
   }
   
   interface Recensione {
@@ -917,6 +1072,7 @@
   const showMapModal = ref(false)
   const selectedConcessionarioForMap = ref<Concessionario | null>(null)
   const showRecensioniModal = ref(false)
+  const showMap = ref(false) // Stato per mostrare/nascondere la mappa
   const recensioni = ref<Recensione[]>([])
   const loadingRecensioni = ref(false)
   
@@ -1030,15 +1186,37 @@
   
   const concessionariFiltrati = computed(() => {
     if (!moto.value?.concessionari) return []
-    if (!cittaSelezionata.value) return moto.value.concessionari
     
-    // Normalizza la città selezionata (trim + lowercase) per confronto case-insensitive
-    const cittaNorm = cittaSelezionata.value.trim().toLowerCase()
+    let filtered = [...moto.value.concessionari]
     
-    return moto.value.concessionari.filter(c => {
-      const cittaConcessionario = (c.citta || '').trim().toLowerCase()
-      return cittaConcessionario === cittaNorm
+    // Filtro per città
+    if (cittaSelezionata.value) {
+      // Normalizza la città selezionata (trim + lowercase) per confronto case-insensitive
+      const cittaNorm = cittaSelezionata.value.trim().toLowerCase()
+      
+      filtered = filtered.filter(c => {
+        const cittaConcessionario = (c.citta || '').trim().toLowerCase()
+        return cittaConcessionario === cittaNorm
+      })
+    }
+    
+    // Ordinamento per numero recensioni (prima) e voto medio (tie-breaker) - DEFAULT
+    filtered.sort((a, b) => {
+      // Tratta null/undefined come -Infinity per metterli in fondo
+      const ratingA = (a.rating_medio !== null && a.rating_medio !== undefined) ? Number(a.rating_medio) : -Infinity
+      const ratingB = (b.rating_medio !== null && b.rating_medio !== undefined) ? Number(b.rating_medio) : -Infinity
+      const recensioniA = Number(a.numero_recensioni) || 0
+      const recensioniB = Number(b.numero_recensioni) || 0
+      
+      // PRIMA ordina per numero recensioni (decrescente) - chi ha più recensioni in cima
+      if (recensioniB !== recensioniA) {
+        return recensioniB - recensioniA
+      }
+      // Se le recensioni sono uguali, ordina per voto medio (decrescente) come tie-breaker
+      return ratingB - ratingA
     })
+    
+    return filtered
   })
   
   // Auto scroll
@@ -1055,10 +1233,25 @@
     return Math.max(0, tutteLeImmagini.value.length - visible)
   }
   
-  const handleImageError = (event: Event) => {
-    console.error('❌ Errore caricamento immagine:', event)
+  const handleImageError = (event: Event, concessionario?: Concessionario) => {
+    console.error('❌ Errore caricamento immagine:', event, concessionario?.nome)
     const img = event.target as HTMLImageElement
-    img.style.display = 'none'
+    // Prova fallback se c'è un concessionario
+    if (concessionario) {
+      if (concessionario.foto_principale && img.src !== concessionario.foto_principale) {
+        img.src = concessionario.foto_principale
+        return
+      }
+      if (concessionario.immagineUrl && img.src !== concessionario.immagineUrl) {
+        img.src = concessionario.immagineUrl
+        return
+      }
+      if (moto.value?.immagineCopertina && img.src !== moto.value.immagineCopertina) {
+        img.src = moto.value.immagineCopertina
+        return
+      }
+    }
+    img.src = 'https://via.placeholder.com/120x90'
   }
   
   const startAutoScroll = () => {
@@ -1105,12 +1298,20 @@
   }
   
   // Modal functions
-  const openImageModal = (image: string) => {
-    const index = modalImages.value.indexOf(image)
-    if (index !== -1) {
+  const openImageModal = (image: string, index?: number) => {
+    if (index !== undefined) {
       modalImageIndex.value = index
-      showImageModal.value = true
+    } else {
+      const foundIndex = modalImages.value.indexOf(image)
+      if (foundIndex !== -1) {
+        modalImageIndex.value = foundIndex
+      }
     }
+    showImageModal.value = true
+  }
+  
+  const handleGalleryIndexChange = (index: number) => {
+    currentImageIndex.value = index
   }
   
   const closeImageModal = () => {
@@ -1160,11 +1361,19 @@
   }
   
   const apriRecensioni = async (concessionario: Concessionario) => {
+    // Mostra sempre il modal (sia per recensioni Google che interne)
     selectedConcessionario.value = concessionario
     showRecensioniModal.value = true
     loadingRecensioni.value = true
     recensioni.value = []
     
+    // Se ha recensioni Google, non caricare recensioni interne
+    if (concessionario.recensioni_google && concessionario.google_place_id) {
+      loadingRecensioni.value = false
+      return
+    }
+    
+    // Altrimenti carica recensioni interne (se disponibili)
     try {
       const concessionarioId = concessionario.id || concessionario._id
       const data = await $fetch(`/api/recensioni/${concessionarioId}`)
@@ -1187,9 +1396,65 @@
     })
   }
   
+  // Funzione helper per formattare il CAP a 5 cifre
+  const formatCap = (cap: string | null | undefined): string | null => {
+    if (!cap) return null
+    const capString = String(cap).trim()
+    if (!capString) return null
+    // Rimuovi eventuali caratteri non numerici e formatta a 5 cifre con padding
+    const capNumerico = capString.replace(/\D/g, '')
+    if (!capNumerico) return null
+    return capNumerico.padStart(5, '0')
+  }
+  
+  // Funzione per ottenere l'immagine del concessionario (priorità a Google Places)
+  const getConcessionarioImage = (concessionario: Concessionario): string => {
+    // Priorità 1: Foto da Google Places (prima foto disponibile)
+    if (concessionario.foto_urls) {
+      // Se è una stringa, prova a parsarla
+      let fotoUrls = concessionario.foto_urls
+      if (typeof fotoUrls === 'string') {
+        try {
+          fotoUrls = JSON.parse(fotoUrls)
+        } catch (e) {
+          console.warn('Errore parsing foto_urls:', e)
+          fotoUrls = []
+        }
+      }
+      if (Array.isArray(fotoUrls) && fotoUrls.length > 0) {
+        return fotoUrls[0]
+      }
+    }
+    // Priorità 2: Foto principale del concessionario
+    if (concessionario.foto_principale) {
+      return concessionario.foto_principale
+    }
+    // Priorità 3: Immagine URL
+    if (concessionario.immagineUrl) {
+      return concessionario.immagineUrl
+    }
+    // Priorità 4: Immagine copertina della moto
+    if (moto.value?.immagineCopertina) {
+      return moto.value.immagineCopertina
+    }
+    // Fallback: placeholder
+    return 'https://via.placeholder.com/120x90'
+  }
+  
   const getGoogleMapsUrl = (concessionario: Concessionario): string => {
+    // Usa indirizzo completo da Google Places se disponibile
+    if (concessionario.indirizzo_completo) {
+      return `https://www.google.com/maps?q=${encodeURIComponent(concessionario.indirizzo_completo)}&output=embed`
+    }
+    
+    // Altrimenti costruisci l'indirizzo
+    const ragioneSociale = concessionario.ragione_sociale || concessionario.nome
+    const capFormattato = formatCap(concessionario.cap)
+    
     const indirizzo = [
+      ragioneSociale,
       concessionario.via,
+      capFormattato,
       concessionario.citta,
       concessionario.provincia,
       'Italia'
@@ -1199,8 +1464,24 @@
   }
   
   const getGoogleMapsLink = (concessionario: Concessionario): string => {
+    // Usa Place ID se disponibile (più preciso)
+    if (concessionario.google_place_id) {
+      return `https://www.google.com/maps/place/?q=place_id:${concessionario.google_place_id}`
+    }
+    
+    // Usa indirizzo completo da Google Places se disponibile
+    if (concessionario.indirizzo_completo) {
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(concessionario.indirizzo_completo)}`
+    }
+    
+    // Altrimenti costruisci l'indirizzo
+    const ragioneSociale = concessionario.ragione_sociale || concessionario.nome
+    const capFormattato = formatCap(concessionario.cap)
+    
     const indirizzo = [
+      ragioneSociale,
       concessionario.via,
+      capFormattato,
       concessionario.citta,
       concessionario.provincia,
       'Italia'
@@ -1260,6 +1541,21 @@
   
 // Fetch data
 onMounted(async () => {
+    // Log per debug dei dati Google Places ricevuti (watch reattivo)
+    watch(() => moto.value?.concessionari, (concessionari) => {
+      if (concessionari && concessionari.length > 0) {
+        console.log('📊 WATCH - Concessionari con dati Google Places:', concessionari.map(c => ({
+          nome: c.nome,
+          rating_medio: c.rating_medio !== null && c.rating_medio !== undefined ? `${c.rating_medio} ✅` : '❌ NULL',
+          numero_recensioni: c.numero_recensioni !== null && c.numero_recensioni !== undefined ? `${c.numero_recensioni} ✅` : '❌ NULL',
+          telefono: c.telefono ? `${c.telefono} ✅` : '❌ NULL',
+          indirizzo_completo: c.indirizzo_completo ? `"${c.indirizzo_completo}" ✅` : '❌ NULL',
+          coordinate_lat: c.coordinate_lat || 'NULL',
+          coordinate_lng: c.coordinate_lng || 'NULL',
+          hasGoogleData: !!(c.rating_medio || c.numero_recensioni || c.telefono || c.indirizzo_completo)
+        })))
+      }
+    }, { immediate: true })
   try {
     const route = useRoute()
     const categoria = route.params.categoria as string
@@ -1280,6 +1576,43 @@ onMounted(async () => {
     console.log('🖼️ Tipo immaginiGallery:', typeof response.immaginiGallery)
     console.log('🖼️ È array?', Array.isArray(response.immaginiGallery))
     console.log('🖼️ Lunghezza:', response.immaginiGallery?.length)
+    
+    // Log dati Google Places per debug
+    if (response.concessionari && response.concessionari.length > 0) {
+      console.log('🏢 Concessionari con dati Google Places:')
+      response.concessionari.forEach((c: any, i: number) => {
+        const fotoUrls = Array.isArray(c.foto_urls) ? c.foto_urls : (typeof c.foto_urls === 'string' ? JSON.parse(c.foto_urls || '[]') : [])
+        console.log(`📋 FRONTEND - Concessionario ${i + 1}. ${c.nome}:`, {
+          nome_concessionario: c.nome_concessionario ? `"${c.nome_concessionario}" ✅ DA GOOGLE` : '❌ NULL - USA NOME/ragione_sociale',
+          nome: c.nome || 'null',
+          ragione_sociale: c.ragione_sociale || 'null',
+          recensioni_google: c.recensioni_google,
+          rating_medio: c.rating_medio !== null && c.rating_medio !== undefined ? `${c.rating_medio} ✅ VISIBILE` : '❌ NULL - NON VISIBILE',
+          numero_recensioni: c.numero_recensioni !== null && c.numero_recensioni !== undefined ? `${c.numero_recensioni} ✅ VISIBILE` : '❌ NULL - NON VISIBILE',
+          telefono: c.telefono ? `${c.telefono} ✅ VISIBILE` : '❌ NULL - NON VISIBILE',
+          email: c.email || 'null',
+          sito_web: c.sito_web || 'null',
+          google_place_id: c.google_place_id || 'null',
+          coordinate_lat: c.coordinate_lat || '❌ NULL',
+          coordinate_lng: c.coordinate_lng || '❌ NULL',
+          foto_urls: fotoUrls.length > 0 ? `${fotoUrls.length} foto - ${fotoUrls[0]?.substring(0, 50)}...` : 'nessuna',
+          indirizzo_completo: c.indirizzo_completo ? `"${c.indirizzo_completo}" ✅ USA QUESTO` : '❌ NULL - USA FALLBACK',
+          indirizzo_fallback: c.via ? `${c.via}, ${c.cap || ''}, ${c.citta || ''}, ${c.provincia || ''}` : 'nessuno',
+          orari_apertura: c.orari_apertura ? 'presenti' : 'null',
+          // Debug: verifica se i dati sono presenti ma non visibili
+          hasRating: c.rating_medio !== null && c.rating_medio !== undefined,
+          hasRecensioni: c.numero_recensioni !== null && c.numero_recensioni !== undefined && c.numero_recensioni > 0,
+          hasTelefono: !!c.telefono,
+          // Verifica tipo e valori esatti
+          ratingType: typeof c.rating_medio,
+          ratingValue: c.rating_medio,
+          recensioniType: typeof c.numero_recensioni,
+          recensioniValue: c.numero_recensioni,
+          telefonoType: typeof c.telefono,
+          telefonoValue: c.telefono
+        })
+      })
+    }
       
       moto.value = response
       

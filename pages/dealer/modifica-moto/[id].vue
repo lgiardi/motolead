@@ -87,16 +87,63 @@
                 />
               </div>
 
-              <!-- Colore -->
+              <!-- Colori (selezione multipla) -->
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-2">Colore *</label>
-                <input 
-                  v-model="formData.colore" 
-                  type="text"
+                <label class="block text-sm font-medium text-gray-700 mb-2">Colori Disponibili *</label>
+                <div class="space-y-2 border border-gray-300 rounded-lg p-3 max-h-48 overflow-y-auto">
+                  <label v-for="colore in ['Nero', 'Bianco', 'Rosso', 'Blu', 'Verde', 'Giallo', 'Arancione', 'Grigio', 'Argento', 'Oro']" 
+                         :key="colore"
+                         class="flex items-center">
+                    <input 
+                      type="checkbox"
+                      :value="colore"
+                      v-model="formData.colori"
+                      class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
+                    />
+                    <span class="ml-2 text-sm text-gray-700">{{ colore }}</span>
+                  </label>
+                </div>
+                <p class="text-xs text-gray-500 mt-1">Seleziona uno o più colori disponibili</p>
+              </div>
+
+              <!-- Stato Consegna -->
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Stato Consegna *</label>
+                <select 
+                  v-model="formData.statoConsegna" 
                   required
                   class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-[#90c149] focus:border-[#90c149]"
-                  placeholder="Es: Rosso, Nero, Bianco"
+                  @change="handleStatoConsegnaChange"
+                >
+                  <option value="ordinabili">Ordinabili</option>
+                  <option value="in_pronta_consegna">In Pronta Consegna</option>
+                  <option value="in_arrivo">In Arrivo</option>
+                </select>
+              </div>
+
+              <!-- Data Arrivo (solo se stato = in_arrivo) -->
+              <div v-if="formData.statoConsegna === 'in_arrivo'">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Data Arrivo Prevista *</label>
+                <input 
+                  v-model="formData.dataArrivo" 
+                  type="date"
+                  required
+                  :min="getTodayDate()"
+                  class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-[#90c149] focus:border-[#90c149]"
                 />
+              </div>
+
+              <!-- KM Zero -->
+              <div>
+                <label class="flex items-center">
+                  <input 
+                    v-model="formData.kmZero" 
+                    type="checkbox"
+                    class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
+                  />
+                  <span class="ml-2 text-sm font-medium text-gray-700">KM Zero</span>
+                </label>
+                <p class="text-xs text-gray-500 mt-1 ml-6">Marca se la moto è km zero</p>
               </div>
 
               <!-- Prezzo Concessionario -->
@@ -119,44 +166,77 @@
 
               <!-- Promozioni -->
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-2">Promozioni Attive</label>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Promozioni</label>
                 <div class="space-y-2">
                   <label class="flex items-center">
                     <input 
-                      v-model="formData.promozioni"
+                      v-model="formData.promozioni.bollaInclusa" 
                       type="checkbox"
-                      value="Sconto immediato"
                       class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
                     />
-                    <span class="ml-2 text-sm text-gray-700">Sconto immediato</span>
+                    <span class="ml-2 text-sm text-gray-700">Bolla inclusa</span>
                   </label>
                   <label class="flex items-center">
                     <input 
-                      v-model="formData.promozioni"
+                      v-model="formData.promozioni.messaSuStrada" 
                       type="checkbox"
-                      value="Finanziamento agevolato"
                       class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
                     />
-                    <span class="ml-2 text-sm text-gray-700">Finanziamento agevolato</span>
+                    <span class="ml-2 text-sm text-gray-700">Messa su strada gratis</span>
                   </label>
                   <label class="flex items-center">
                     <input 
-                      v-model="formData.promozioni"
+                      v-model="formData.promozioni.garanziaEstesa" 
                       type="checkbox"
-                      value="Accessori inclusi"
                       class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
                     />
-                    <span class="ml-2 text-sm text-gray-700">Accessori inclusi</span>
+                    <span class="ml-2 text-sm text-gray-700">Garanzia estesa 2 anni</span>
                   </label>
                   <label class="flex items-center">
                     <input 
-                      v-model="formData.promozioni"
+                      v-model="formData.promozioni.primaRevisione" 
                       type="checkbox"
-                      value="Garanzia estesa"
                       class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
                     />
-                    <span class="ml-2 text-sm text-gray-700">Garanzia estesa</span>
+                    <span class="ml-2 text-sm text-gray-700">Prima revisione gratis</span>
                   </label>
+                  <label class="flex items-center">
+                    <input 
+                      v-model="formData.promozioni.assicurazioneScontata" 
+                      type="checkbox"
+                      class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
+                    />
+                    <span class="ml-2 text-sm text-gray-700">Assicurazione scontata</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Galleria Foto -->
+              <div class="md:col-span-2">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Galleria Foto</label>
+                <div class="space-y-2">
+                  <div v-for="(url, index) in formData.fotoGallery" :key="index" class="flex gap-2">
+                    <input 
+                      v-model="formData.fotoGallery[index]" 
+                      type="url"
+                      class="flex-1 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-[#90c149] focus:border-[#90c149]"
+                      :placeholder="`Foto ${index + 1}`"
+                    />
+                    <button 
+                      type="button"
+                      @click="removeFoto(index)"
+                      class="px-3 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 text-sm"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <button 
+                    type="button"
+                    @click="addFoto"
+                    class="w-full py-2 border-2 border-dashed border-gray-300 rounded-md text-gray-500 hover:border-[#90c149] hover:text-[#90c149] text-sm"
+                  >
+                    + Aggiungi Foto
+                  </button>
                 </div>
               </div>
 
@@ -225,10 +305,21 @@ const error = ref(null)
 // Form data
 const formData = ref({
   quantita: 1,
-  colore: '',
+  colore: '', // Mantenuto per compatibilità
+  colori: [], // Array per selezione multipla colori
   prezzoConcessionario: '',
-  promozioni: [],
+  statoConsegna: 'ordinabili', // 'in_pronta_consegna', 'in_arrivo', 'ordinabili'
+  dataArrivo: null, // Data per stato "in_arrivo"
+  kmZero: false, // Campo km zero
+  promozioni: {
+    bollaInclusa: false,
+    messaSuStrada: false,
+    garanziaEstesa: false,
+    primaRevisione: false,
+    assicurazioneScontata: false
+  },
   fotoPrincipale: '',
+  fotoGallery: [''],
   note: ''
 })
 
@@ -296,13 +387,48 @@ const loadMotoData = async () => {
       immagineUrl: supabaseMoto.immagine_copertina
     }
 
+    // Helper per parsare JSON o array
+    const parseJsonOrArray = (value) => {
+      if (!value) return null
+      if (Array.isArray(value)) return value
+      if (typeof value === 'string') {
+        try {
+          const parsed = JSON.parse(value)
+          return Array.isArray(parsed) ? parsed : null
+        } catch {
+          return null
+        }
+      }
+      return null
+    }
+
     // Popola il form con i dati esistenti
+    const colori = parseJsonOrArray(motoConcessionario.colori) || 
+                   (motoConcessionario.colore ? [motoConcessionario.colore] : [])
+    
+    const promozioni = motoConcessionario.promozioni 
+      ? (typeof motoConcessionario.promozioni === 'string' 
+          ? JSON.parse(motoConcessionario.promozioni) 
+          : motoConcessionario.promozioni)
+      : {
+          bollaInclusa: false,
+          messaSuStrada: false,
+          garanziaEstesa: false,
+          primaRevisione: false,
+          assicurazioneScontata: false
+        }
+
     formData.value = {
       quantita: motoConcessionario.quantita || 1,
       colore: motoConcessionario.colore || '',
+      colori: colori,
       prezzoConcessionario: motoConcessionario.prezzo_speciale || '',
-      promozioni: motoConcessionario.promozioni ? JSON.parse(motoConcessionario.promozioni) : [],
+      statoConsegna: motoConcessionario.stato_consegna || 'ordinabili',
+      dataArrivo: motoConcessionario.data_arrivo || null,
+      kmZero: motoConcessionario.km_zero || false,
+      promozioni: promozioni,
       fotoPrincipale: motoConcessionario.foto_principale || '',
+      fotoGallery: parseJsonOrArray(motoConcessionario.foto_gallery) || [''],
       note: motoConcessionario.note || ''
     }
 
@@ -339,16 +465,32 @@ const submitForm = async () => {
   console.log('✅ Inizio aggiornamento nel database...')
   submitting.value = true
   
+  // Validazione colori
+  if (!formData.value.colori || formData.value.colori.length === 0) {
+    alert('Seleziona almeno un colore disponibile')
+    return
+  }
+
+  // Validazione data arrivo se stato è "in_arrivo"
+  if (formData.value.statoConsegna === 'in_arrivo' && !formData.value.dataArrivo) {
+    alert('Inserisci la data di arrivo prevista per le moto in arrivo')
+    return
+  }
+
   try {
     // Prepara i dati per l'aggiornamento
     const motoData = {
       prezzo_speciale: formData.value.prezzoConcessionario,
       quantita: formData.value.quantita,
-      colore: formData.value.colore,
-      promozioni: JSON.stringify(formData.value.promozioni),
-      foto_principale: formData.value.fotoPrincipale,
-      foto_gallery: JSON.stringify([]),
-      note: formData.value.note
+      colore: formData.value.colori.length > 0 ? formData.value.colori[0] : null, // Mantenuto per compatibilità
+      colori: formData.value.colori, // Array di colori
+      stato_consegna: formData.value.statoConsegna,
+      data_arrivo: formData.value.statoConsegna === 'in_arrivo' ? formData.value.dataArrivo : null,
+      km_zero: formData.value.kmZero || false,
+      promozioni: formData.value.promozioni, // Oggetto direttamente
+      foto_principale: formData.value.fotoPrincipale || null,
+      foto_gallery: formData.value.fotoGallery.filter(url => url.trim()), // Array direttamente
+      note: formData.value.note || null
     }
     
     console.log('📝 Dati da aggiornare:', motoData)
@@ -397,6 +539,28 @@ onMounted(async () => {
     
     await loadMotoData()
 })
+
+// Handle stato consegna change
+const handleStatoConsegnaChange = () => {
+  if (formData.value.statoConsegna !== 'in_arrivo') {
+    formData.value.dataArrivo = null
+  }
+}
+
+// Get today date in YYYY-MM-DD format
+const getTodayDate = () => {
+  return new Date().toISOString().split('T')[0]
+}
+
+// Add foto
+const addFoto = () => {
+  formData.value.fotoGallery.push('')
+}
+
+// Remove foto
+const removeFoto = (index) => {
+  formData.value.fotoGallery.splice(index, 1)
+}
 </script>
 
 <style scoped>

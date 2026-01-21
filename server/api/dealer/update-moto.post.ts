@@ -63,10 +63,75 @@ export default defineEventHandler(async (event) => {
       })
     }
 
-    // Aggiorna il record
+    // Helper per parsare JSON se è una stringa
+    const parseJsonField = (value: any): any => {
+      if (value === null || value === undefined || value === '') return null
+      if (typeof value === 'string') {
+        try {
+          return JSON.parse(value)
+        } catch {
+          return value.trim() === '' ? null : value
+        }
+      }
+      return value
+    }
+
+    // Normalizza colori: deve essere un array
+    let colori = parseJsonField(motoData.colori)
+    if (!Array.isArray(colori)) {
+      if (motoData.colore && typeof motoData.colore === 'string') {
+        colori = [motoData.colore]
+      } else if (Array.isArray(motoData.colore)) {
+        colori = motoData.colore
+      } else {
+        colori = []
+      }
+    }
+    colori = colori.filter((c: string) => c && c.trim() !== '')
+
+    // Normalizza stato_consegna
+    const statoConsegna = motoData.stato_consegna || 'ordinabili'
+    if (!['in_pronta_consegna', 'in_arrivo', 'ordinabili'].includes(statoConsegna)) {
+      console.warn('⚠️ Stato consegna non valido, uso default "ordinabili"')
+    }
+
+    // Normalizza data_arrivo (solo se stato è "in_arrivo")
+    let dataArrivo = null
+    if (statoConsegna === 'in_arrivo' && motoData.data_arrivo) {
+      const date = new Date(motoData.data_arrivo)
+      if (!isNaN(date.getTime())) {
+        dataArrivo = date.toISOString().split('T')[0]
+      }
+    }
+
+    // Normalizza altri campi JSONB
+    const promozioni = parseJsonField(motoData.promozioni)
+    const offerteFinanziamento = parseJsonField(motoData.offerte_finanziamento)
+    
+    let fotoGallery = parseJsonField(motoData.foto_gallery)
+    if (!Array.isArray(fotoGallery)) {
+      fotoGallery = []
+    }
+    fotoGallery = fotoGallery.filter((url: string) => url && url.trim() !== '')
+
+    // Aggiorna il record e imposta selezionata_manualmente = true
+    // (se il concessionario modifica una moto, significa che la sta gestendo manualmente)
+    const updateData = {
+      ...motoData,
+      colore: colori.length > 0 ? colori[0] : null, // Mantenuto per compatibilità
+      colori: colori, // Array di colori
+      stato_consegna: statoConsegna,
+      data_arrivo: dataArrivo,
+      km_zero: motoData.km_zero || false,
+      promozioni: promozioni && typeof promozioni === 'object' ? promozioni : null,
+      offerte_finanziamento: offerteFinanziamento && typeof offerteFinanziamento === 'object' ? offerteFinanziamento : null,
+      foto_gallery: fotoGallery,
+      selezionata_manualmente: true
+    }
+
     const { data, error } = await supabase
       .from('moto_concessionari')
-      .update(motoData)
+      .update(updateData)
       .eq('moto_id', motoId)
       .eq('concessionario_id', concessionario.id)
       .select()
