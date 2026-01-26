@@ -16,6 +16,229 @@
 
     <!-- Main Content -->
     <div v-else-if="concessionario" class="w-full px-5 py-4">
+      <!-- Hero Landing -->
+      <section class="bg-white rounded-2xl shadow-md overflow-hidden mb-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-0">
+          <div class="lg:col-span-2">
+            <div class="relative">
+              <div class="flex overflow-x-auto gap-2 scroll-smooth snap-x snap-mandatory">
+                <img
+                  v-for="(img, index) in heroImages"
+                  :key="`hero-${index}`"
+                  :src="img"
+                  :alt="`${concessionario.nome} foto ${index + 1}`"
+                  class="w-full h-64 md:h-96 object-cover snap-center"
+                  loading="lazy"
+                />
+              </div>
+              <div class="absolute bottom-4 left-4 bg-black/60 text-white rounded-lg px-3 py-2 text-sm">
+                {{ concessionario.nome }} · {{ concessionario.citta }}, {{ concessionario.provincia }}
+              </div>
+            </div>
+          </div>
+          <div class="p-6 flex flex-col gap-4">
+            <div>
+              <h1 class="text-3xl font-bold text-gray-900">{{ concessionario.nome }}</h1>
+              <p class="text-gray-600 mt-1">{{ concessionario.indirizzo_completo || `${concessionario.via || ''} ${concessionario.citta || ''}` }}</p>
+            </div>
+            <div class="flex items-center gap-3">
+              <div v-if="concessionario.rating_medio" class="flex items-center gap-2">
+                <div class="flex items-center gap-0.5">
+                  <svg v-for="i in 5" :key="`hero-star-${i}`" class="w-5 h-5" :class="i <= Math.round(concessionario.rating_medio) ? 'text-yellow-400 fill-current' : 'text-gray-300'" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                  </svg>
+                </div>
+                <span class="text-gray-900 font-semibold">{{ concessionario.rating_medio.toFixed(1) }}</span>
+                <span class="text-gray-500 text-sm">({{ concessionario.numero_recensioni }} recensioni)</span>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 gap-3 text-sm text-gray-700">
+              <!-- Stato apertura stile Google -->
+              <div v-if="getStatoApertura" class="flex items-center gap-2">
+                <svg class="w-4 h-4" :class="getStatoApertura.aperto ? 'text-green-600' : 'text-red-600'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <span :class="getStatoApertura.colore" class="font-semibold">{{ getStatoApertura.testo }}</span>
+                <span class="text-gray-500">· {{ getStatoApertura.dettaglio }}</span>
+                <!-- Dropdown orari -->
+                <button @click="showOrari = !showOrari" class="ml-1 text-gray-400 hover:text-gray-600">
+                  <svg class="w-4 h-4 transition-transform" :class="{'rotate-180': showOrari}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                  </svg>
+                </button>
+              </div>
+              <!-- Tabella orari espandibile -->
+              <div v-if="showOrari && orariFormattati.length > 0" class="bg-gray-50 rounded-lg p-3 mt-1">
+                <div v-for="orario in orariFormattati" :key="orario.giorno" class="flex justify-between py-1 text-sm" :class="{'font-semibold text-gray-900': orario.oggi, 'text-gray-600': !orario.oggi}">
+                  <span>{{ orario.giorno }}</span>
+                  <span>{{ orario.orario }}</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-[#90c149]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                </svg>
+                <span>{{ concessionario.telefono || 'Contatto su richiesta' }}</span>
+              </div>
+              <div class="flex items-center gap-2" v-if="concessionario.sito_web">
+                <svg class="w-4 h-4 text-[#90c149]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9v-9m0-9v9"></path>
+                </svg>
+                <a :href="concessionario.sito_web" target="_blank" rel="noopener noreferrer" class="text-[#90c149] hover:underline">Visita il sito ufficiale</a>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2 mt-auto">
+              <button class="bg-[#90c149] text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-[#7aa83f] transition-colors">Richiedi preventivo</button>
+              <button class="border border-[#90c149] text-[#90c149] px-4 py-2 rounded-lg text-sm font-semibold hover:bg-green-50 transition-colors">Prenota visita</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sezione SEO -->
+      <section class="bg-white rounded-2xl shadow-md p-6 mb-8">
+        <h2 class="text-2xl font-bold text-gray-900 mb-4">Concessionario moto affidabile a {{ concessionario.citta }}</h2>
+        <p class="text-gray-700 mb-3">
+          {{ concessionario.nome }} è una realtà di riferimento per chi cerca moto nuove, consulenza esperta e servizi post-vendita di alto livello.
+          Se stai cercando un concessionario autorevole a {{ concessionario.citta }}, qui trovi un punto vendita completo, con esperienza concreta sul territorio e un supporto continuo al cliente.
+        </p>
+        <p class="text-gray-700">
+          Il nostro obiettivo è offrire un’esperienza superiore rispetto ai portali tradizionali: selezione accurata delle marche, assistenza trasparente e disponibilità immediata.
+          Affidati a un team che conosce davvero il mercato delle due ruote e può guidarti nella scelta più adatta alle tue esigenze.
+        </p>
+      </section>
+
+      <!-- Marchi trattati -->
+      <section v-if="marchiLoghi.length > 0" class="bg-white rounded-2xl shadow-md p-6 mb-8">
+        <h2 class="text-2xl font-bold text-gray-900 mb-4">Marchi trattati</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+          <div v-for="marca in marchiLoghi" :key="marca.name" class="flex flex-col items-center text-center gap-2">
+            <img v-if="marca.logo_url" :src="marca.logo_url" :alt="`Logo ${marca.name}`" class="h-10 object-contain" loading="lazy" />
+            <span class="text-sm font-medium text-gray-700">{{ marca.name }}</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Recensioni Google -->
+      <section v-if="testimonials.length > 0" class="bg-white rounded-2xl shadow-md p-6 mb-8">
+        <h2 class="text-2xl font-bold text-gray-900 mb-4">Recensioni dei clienti</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div v-for="(rec, idx) in testimonials" :key="`rec-${idx}`" class="border border-gray-200 rounded-xl p-4">
+            <div class="flex items-center gap-2 mb-2">
+              <div class="flex items-center gap-0.5">
+                <svg v-for="i in 5" :key="`rec-star-${idx}-${i}`" class="w-4 h-4" :class="i <= Math.round(rec.rating || 0) ? 'text-yellow-400 fill-current' : 'text-gray-300'" fill="currentColor" viewBox="0 0 20 20">
+                  <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                </svg>
+              </div>
+              <span class="text-sm text-gray-700 font-semibold">{{ rec.author }}</span>
+            </div>
+            <p class="text-sm text-gray-600">{{ rec.content || 'Esperienza positiva con il concessionario.' }}</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sezione Perché Sceglierci -->
+      <section class="bg-gradient-to-br from-[#90c149]/10 to-white rounded-2xl shadow-md p-6 mb-8">
+        <h2 class="text-2xl font-bold text-gray-900 mb-6">Perché scegliere {{ concessionario.nome }}</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div class="flex flex-col items-center text-center">
+            <div class="w-14 h-14 bg-[#90c149] rounded-full flex items-center justify-center mb-3">
+              <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+              </svg>
+            </div>
+            <h3 class="font-semibold text-gray-900 mb-1">Garanzia ufficiale</h3>
+            <p class="text-sm text-gray-600">Moto certificate con garanzia del costruttore e assistenza post-vendita dedicata</p>
+          </div>
+          <div class="flex flex-col items-center text-center">
+            <div class="w-14 h-14 bg-[#90c149] rounded-full flex items-center justify-center mb-3">
+              <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+              </svg>
+            </div>
+            <h3 class="font-semibold text-gray-900 mb-1">Team esperto</h3>
+            <p class="text-sm text-gray-600">Consulenti specializzati pronti ad aiutarti nella scelta della moto perfetta</p>
+          </div>
+          <div class="flex flex-col items-center text-center">
+            <div class="w-14 h-14 bg-[#90c149] rounded-full flex items-center justify-center mb-3">
+              <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+              </svg>
+            </div>
+            <h3 class="font-semibold text-gray-900 mb-1">Finanziamenti su misura</h3>
+            <p class="text-sm text-gray-600">Soluzioni di pagamento flessibili con tassi competitivi e approvazione rapida</p>
+          </div>
+          <div class="flex flex-col items-center text-center">
+            <div class="w-14 h-14 bg-[#90c149] rounded-full flex items-center justify-center mb-3">
+              <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+              </svg>
+            </div>
+            <h3 class="font-semibold text-gray-900 mb-1">Consegna veloce</h3>
+            <p class="text-sm text-gray-600">Ampia disponibilità in pronta consegna e tempi di attesa ridotti al minimo</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sezione FAQ per SEO -->
+      <section class="bg-white rounded-2xl shadow-md p-6 mb-8">
+        <h2 class="text-2xl font-bold text-gray-900 mb-6">Domande frequenti su {{ concessionario.nome }}</h2>
+        <div class="space-y-4">
+          <div class="border-b border-gray-200 pb-4">
+            <h3 class="font-semibold text-gray-900 mb-2">Dove si trova {{ concessionario.nome }}?</h3>
+            <p class="text-gray-600 text-sm">{{ concessionario.nome }} si trova a {{ concessionario.indirizzo_completo || `${concessionario.via || ''} ${concessionario.citta}, ${concessionario.provincia}` }}. Il concessionario è facilmente raggiungibile e dispone di parcheggio per i clienti.</p>
+          </div>
+          <div class="border-b border-gray-200 pb-4">
+            <h3 class="font-semibold text-gray-900 mb-2">Quali marche di moto tratta {{ concessionario.nome }}?</h3>
+            <p class="text-gray-600 text-sm">
+              <span v-if="marchiLoghi.length > 0">{{ concessionario.nome }} è concessionario ufficiale di {{ marchiLoghi.map(m => m.name).join(', ') }}. Offriamo l'intera gamma di modelli con garanzia ufficiale del costruttore.</span>
+              <span v-else>{{ concessionario.nome }} tratta diverse marche di moto con garanzia ufficiale. Contattaci per conoscere la disponibilità completa.</span>
+            </p>
+          </div>
+          <div class="border-b border-gray-200 pb-4">
+            <h3 class="font-semibold text-gray-900 mb-2">È possibile provare una moto prima dell'acquisto?</h3>
+            <p class="text-gray-600 text-sm">Sì, {{ concessionario.nome }} offre la possibilità di effettuare test ride su appuntamento. Contattaci per prenotare una prova e scoprire la moto che fa per te.</p>
+          </div>
+          <div v-if="showAllFaq">
+            <div class="border-b border-gray-200 pb-4 pt-4">
+              <h3 class="font-semibold text-gray-900 mb-2">Offrite finanziamenti per l'acquisto di moto?</h3>
+              <p class="text-gray-600 text-sm">Assolutamente sì. {{ concessionario.nome }} collabora con i principali istituti finanziari per offrire soluzioni di pagamento personalizzate: finanziamento classico, leasing, e formule con maxi rata finale.</p>
+            </div>
+            <div class="border-b border-gray-200 pb-4 pt-4">
+              <h3 class="font-semibold text-gray-900 mb-2">Accettate permute con moto usate?</h3>
+              <p class="text-gray-600 text-sm">Sì, valutiamo gratuitamente la tua moto usata per una permuta. Il nostro team effettuerà una valutazione trasparente e competitiva del tuo veicolo.</p>
+            </div>
+            <div class="border-b border-gray-200 pb-4 pt-4">
+              <h3 class="font-semibold text-gray-900 mb-2">Quali servizi di officina offrite?</h3>
+              <p class="text-gray-600 text-sm">{{ concessionario.nome }} dispone di un'officina attrezzata con tecnici specializzati per tagliandi, manutenzione ordinaria e straordinaria, diagnosi elettronica e installazione accessori originali.</p>
+            </div>
+          </div>
+          <button @click="showAllFaq = !showAllFaq" class="text-[#90c149] font-semibold text-sm hover:underline flex items-center gap-1">
+            {{ showAllFaq ? 'Mostra meno' : 'Mostra altre domande' }}
+            <svg class="w-4 h-4 transition-transform" :class="{'rotate-180': showAllFaq}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- CTA finale -->
+      <section class="bg-gradient-to-r from-[#90c149] to-[#7aa83f] rounded-2xl shadow-lg p-8 mb-8 text-center text-white">
+        <h2 class="text-2xl md:text-3xl font-bold mb-3">Pronto a trovare la tua prossima moto?</h2>
+        <p class="text-white/90 mb-6 max-w-2xl mx-auto">Contatta {{ concessionario.nome }} per una consulenza gratuita. Il nostro team è pronto ad aiutarti a scegliere la moto perfetta per le tue esigenze.</p>
+        <div class="flex flex-col sm:flex-row gap-4 justify-center">
+          <a v-if="concessionario.telefono" :href="`tel:${concessionario.telefono}`" class="bg-white text-[#90c149] px-8 py-3 rounded-xl font-semibold hover:bg-gray-100 transition-colors inline-flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+            </svg>
+            Chiama ora
+          </a>
+          <button class="bg-white/20 text-white border-2 border-white px-8 py-3 rounded-xl font-semibold hover:bg-white/30 transition-colors">
+            Richiedi preventivo
+          </button>
+        </div>
+      </section>
+
       <!-- Header Concessionario -->
       <div class="bg-white rounded-lg shadow-md p-6 mb-6">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -343,6 +566,23 @@
         </div>
       </div>
     </div>
+
+    <!-- CTA Sticky Mobile -->
+    <div v-if="concessionario" class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4 md:hidden z-50 shadow-lg safe-area-bottom">
+      <div class="flex gap-3">
+        <a v-if="concessionario.telefono" :href="`tel:${concessionario.telefono}`" class="flex-1 bg-[#90c149] text-white py-3 rounded-xl font-semibold text-center flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+          </svg>
+          Chiama
+        </a>
+        <button class="flex-1 border-2 border-[#90c149] text-[#90c149] py-3 rounded-xl font-semibold text-center">
+          Preventivo
+        </button>
+      </div>
+    </div>
+    <!-- Spacer per CTA sticky mobile -->
+    <div v-if="concessionario" class="h-20 md:hidden"></div>
   </div>
 </template>
 
@@ -357,6 +597,175 @@ definePageMeta({
 
 const route = useRoute()
 const router = useRouter()
+
+// Nomi dei giorni in italiano
+const giorniSettimana = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato']
+const giorniBrevi = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab']
+
+// Funzione per calcolare stato apertura stile Google
+const getStatoApertura = computed(() => {
+  if (!concessionario.value?.orari_apertura) return null
+  
+  const orari = concessionario.value.orari_apertura
+  const now = new Date()
+  const giornoCorrente = now.getDay() // 0=Domenica, 1=Lunedì, ecc.
+  const oraCorrente = now.getHours()
+  const minutiCorrenti = now.getMinutes()
+  const oraCorrenteDecimale = oraCorrente + minutiCorrenti / 60
+  
+  // Mappatura nomi giorni Google API -> indice
+  const mapGiorni: Record<string, number> = {
+    'sunday': 0, 'domenica': 0,
+    'monday': 1, 'lunedì': 1, 'lunedi': 1,
+    'tuesday': 2, 'martedì': 2, 'martedi': 2,
+    'wednesday': 3, 'mercoledì': 3, 'mercoledi': 3,
+    'thursday': 4, 'giovedì': 4, 'giovedi': 4,
+    'friday': 5, 'venerdì': 5, 'venerdi': 5,
+    'saturday': 6, 'sabato': 6
+  }
+  
+  // Normalizza orari in formato array [{giorno: 0-6, apertura: '09:00', chiusura: '18:00'}]
+  let orariNormalizzati: Array<{giorno: number, apertura: string, chiusura: string}> = []
+  
+  if (Array.isArray(orari)) {
+    // Formato array con oggetti
+    orari.forEach((item: any) => {
+      if (item && typeof item === 'object') {
+        let giornoIdx = -1
+        if (item.day !== undefined) giornoIdx = item.day
+        else if (item.giorno !== undefined) giornoIdx = typeof item.giorno === 'number' ? item.giorno : mapGiorni[item.giorno?.toLowerCase()] ?? -1
+        
+        if (giornoIdx >= 0 && giornoIdx <= 6) {
+          const apertura = item.open || item.apertura || item.start || '09:00'
+          const chiusura = item.close || item.chiusura || item.end || '18:00'
+          orariNormalizzati.push({ giorno: giornoIdx, apertura, chiusura })
+        }
+      }
+    })
+  } else if (typeof orari === 'object') {
+    // Formato oggetto {lunedi: "09:00-18:00", ...}
+    Object.entries(orari).forEach(([key, value]) => {
+      const giornoIdx = mapGiorni[key.toLowerCase()]
+      if (giornoIdx !== undefined && typeof value === 'string') {
+        const [apertura, chiusura] = value.split('-').map(s => s.trim())
+        if (apertura && chiusura) {
+          orariNormalizzati.push({ giorno: giornoIdx, apertura, chiusura })
+        }
+      }
+    })
+  }
+  
+  if (orariNormalizzati.length === 0) return null
+  
+  // Trova orario di oggi
+  const orarioOggi = orariNormalizzati.find(o => o.giorno === giornoCorrente)
+  
+  // Funzione per convertire "HH:MM" in decimale
+  const parseOra = (str: string) => {
+    const [h, m] = str.split(':').map(Number)
+    return h + (m || 0) / 60
+  }
+  
+  if (orarioOggi) {
+    const aperturaOggi = parseOra(orarioOggi.apertura)
+    const chiusuraOggi = parseOra(orarioOggi.chiusura)
+    
+    if (oraCorrenteDecimale >= aperturaOggi && oraCorrenteDecimale < chiusuraOggi) {
+      // È aperto
+      const chiudeAlle = orarioOggi.chiusura
+      return {
+        aperto: true,
+        testo: `Aperto`,
+        dettaglio: `Chiude alle ${chiudeAlle}`,
+        colore: 'text-green-600'
+      }
+    } else if (oraCorrenteDecimale < aperturaOggi) {
+      // Chiuso ma apre oggi
+      return {
+        aperto: false,
+        testo: `Chiuso`,
+        dettaglio: `Apre alle ${orarioOggi.apertura}`,
+        colore: 'text-red-600'
+      }
+    }
+  }
+  
+  // Chiuso, trova prossimo giorno di apertura
+  for (let i = 1; i <= 7; i++) {
+    const prossimoGiorno = (giornoCorrente + i) % 7
+    const orarioProssimo = orariNormalizzati.find(o => o.giorno === prossimoGiorno)
+    if (orarioProssimo) {
+      const nomeGiorno = i === 1 ? 'domani' : giorniBrevi[prossimoGiorno]
+      return {
+        aperto: false,
+        testo: `Chiuso`,
+        dettaglio: `Apre ${nomeGiorno} alle ${orarioProssimo.apertura}`,
+        colore: 'text-red-600'
+      }
+    }
+  }
+  
+  return null
+})
+
+// Orari formattati per visualizzazione completa
+const orariFormattati = computed(() => {
+  if (!concessionario.value?.orari_apertura) return []
+  
+  const orari = concessionario.value.orari_apertura
+  const result: Array<{giorno: string, orario: string, oggi: boolean}> = []
+  
+  const now = new Date()
+  const giornoCorrente = now.getDay()
+  
+  const mapGiorni: Record<string, number> = {
+    'sunday': 0, 'domenica': 0,
+    'monday': 1, 'lunedì': 1, 'lunedi': 1,
+    'tuesday': 2, 'martedì': 2, 'martedi': 2,
+    'wednesday': 3, 'mercoledì': 3, 'mercoledi': 3,
+    'thursday': 4, 'giovedì': 4, 'giovedi': 4,
+    'friday': 5, 'venerdì': 5, 'venerdi': 5,
+    'saturday': 6, 'sabato': 6
+  }
+  
+  // Crea array per tutti i giorni
+  const orariPerGiorno: Record<number, string> = {}
+  
+  if (Array.isArray(orari)) {
+    orari.forEach((item: any) => {
+      if (item && typeof item === 'object') {
+        let giornoIdx = -1
+        if (item.day !== undefined) giornoIdx = item.day
+        else if (item.giorno !== undefined) giornoIdx = typeof item.giorno === 'number' ? item.giorno : mapGiorni[item.giorno?.toLowerCase()] ?? -1
+        
+        if (giornoIdx >= 0 && giornoIdx <= 6) {
+          const apertura = item.open || item.apertura || item.start || ''
+          const chiusura = item.close || item.chiusura || item.end || ''
+          orariPerGiorno[giornoIdx] = `${apertura} - ${chiusura}`
+        }
+      }
+    })
+  } else if (typeof orari === 'object') {
+    Object.entries(orari).forEach(([key, value]) => {
+      const giornoIdx = mapGiorni[key.toLowerCase()]
+      if (giornoIdx !== undefined && typeof value === 'string') {
+        orariPerGiorno[giornoIdx] = value.includes('-') ? value.replace('-', ' - ') : value
+      }
+    })
+  }
+  
+  // Genera lista partendo da Lunedì
+  for (let i = 1; i <= 7; i++) {
+    const giornoIdx = i % 7
+    result.push({
+      giorno: giorniSettimana[giornoIdx],
+      orario: orariPerGiorno[giornoIdx] || 'Chiuso',
+      oggi: giornoIdx === giornoCorrente
+    })
+  }
+  
+  return result
+})
 
 // Funzione per normalizzare slug
 function normalizeSlug(str: string): string {
@@ -380,6 +789,8 @@ const motosNuove = ref<any[]>([])
 const motoUsate = ref<any[]>([])
 const servizi = ref<any[]>([])
 const activeTab = ref('motos')
+const showOrari = ref(false)
+const showAllFaq = ref(false)
 
 // Filters
 const filters = ref({
@@ -458,6 +869,142 @@ const paginatedMotosNuove = computed(() => {
   const end = start + itemsPerPage
   return filteredMotosNuove.value.slice(start, end)
 })
+
+const heroImages = computed(() => {
+  if (!concessionario.value?.foto_urls) return []
+  return concessionario.value.foto_urls.filter(Boolean)
+})
+
+const testimonials = computed(() => {
+  if (!concessionario.value?.testimonials) return []
+  return concessionario.value.testimonials.filter((rec: any) => rec?.content || rec?.author)
+})
+
+const marchiLoghi = computed(() => {
+  if (!concessionario.value?.marchi_loghi) return []
+  return concessionario.value.marchi_loghi
+})
+
+// SEO Meta Tags
+const seoTitle = computed(() => {
+  if (!concessionario.value) return 'Concessionario Moto | ProntoMoto'
+  return `${concessionario.value.nome} - Concessionario Moto ${concessionario.value.citta} | ProntoMoto`
+})
+
+const seoDescription = computed(() => {
+  if (!concessionario.value) return 'Trova il tuo concessionario moto di fiducia su ProntoMoto'
+  const marchi = marchiLoghi.value.length > 0 
+    ? `. Concessionario ufficiale ${marchiLoghi.value.slice(0, 3).map(m => m.name).join(', ')}`
+    : ''
+  const rating = concessionario.value.rating_medio 
+    ? `. Valutazione ${concessionario.value.rating_medio}/5 (${concessionario.value.numero_recensioni} recensioni)`
+    : ''
+  return `${concessionario.value.nome} a ${concessionario.value.citta} (${concessionario.value.provincia}). Moto nuove, usate, officina e assistenza${marchi}${rating}. Preventivi e test ride gratuiti.`
+})
+
+// Schema.org JSON-LD per SEO
+const schemaOrg = computed(() => {
+  if (!concessionario.value) return null
+  
+  const schema: any = {
+    '@context': 'https://schema.org',
+    '@type': 'MotorcycleDealer',
+    'name': concessionario.value.nome,
+    'description': seoDescription.value,
+    'url': `https://prontomoto.it/concessionario/${concessionario.value.slug}`,
+    'address': {
+      '@type': 'PostalAddress',
+      'streetAddress': concessionario.value.via || '',
+      'addressLocality': concessionario.value.citta,
+      'addressRegion': concessionario.value.provincia,
+      'addressCountry': 'IT'
+    }
+  }
+  
+  if (concessionario.value.telefono) {
+    schema.telephone = concessionario.value.telefono
+  }
+  
+  if (concessionario.value.sito_web) {
+    schema.sameAs = [concessionario.value.sito_web]
+  }
+  
+  if (concessionario.value.rating_medio && concessionario.value.numero_recensioni) {
+    schema.aggregateRating = {
+      '@type': 'AggregateRating',
+      'ratingValue': concessionario.value.rating_medio,
+      'reviewCount': concessionario.value.numero_recensioni,
+      'bestRating': 5,
+      'worstRating': 1
+    }
+  }
+  
+  if (heroImages.value.length > 0) {
+    schema.image = heroImages.value[0]
+  }
+  
+  if (concessionario.value.coordinate_lat && concessionario.value.coordinate_lng) {
+    schema.geo = {
+      '@type': 'GeoCoordinates',
+      'latitude': concessionario.value.coordinate_lat,
+      'longitude': concessionario.value.coordinate_lng
+    }
+  }
+  
+  // Orari di apertura
+  if (orariFormattati.value.length > 0) {
+    const dayMapping: Record<string, string> = {
+      'Lunedì': 'Monday',
+      'Martedì': 'Tuesday',
+      'Mercoledì': 'Wednesday',
+      'Giovedì': 'Thursday',
+      'Venerdì': 'Friday',
+      'Sabato': 'Saturday',
+      'Domenica': 'Sunday'
+    }
+    schema.openingHoursSpecification = orariFormattati.value
+      .filter(o => o.orario !== 'Chiuso')
+      .map(o => {
+        const [open, close] = o.orario.split(' - ').map(s => s.trim())
+        return {
+          '@type': 'OpeningHoursSpecification',
+          'dayOfWeek': dayMapping[o.giorno] || o.giorno,
+          'opens': open,
+          'closes': close
+        }
+      })
+  }
+  
+  return schema
+})
+
+// Applica meta SEO
+watch(() => concessionario.value, (newVal) => {
+  if (newVal) {
+    useHead({
+      title: seoTitle.value,
+      meta: [
+        { name: 'description', content: seoDescription.value },
+        { property: 'og:title', content: seoTitle.value },
+        { property: 'og:description', content: seoDescription.value },
+        { property: 'og:type', content: 'business.business' },
+        { property: 'og:url', content: `https://prontomoto.it/concessionario/${newVal.slug}` },
+        { property: 'og:image', content: heroImages.value[0] || 'https://prontomoto.it/og-image.jpg' },
+        { name: 'twitter:card', content: 'summary_large_image' },
+        { name: 'twitter:title', content: seoTitle.value },
+        { name: 'twitter:description', content: seoDescription.value },
+        { name: 'geo.region', content: `IT-${newVal.provincia}` },
+        { name: 'geo.placename', content: newVal.citta },
+      ],
+      script: schemaOrg.value ? [
+        {
+          type: 'application/ld+json',
+          innerHTML: JSON.stringify(schemaOrg.value)
+        }
+      ] : []
+    })
+  }
+}, { immediate: true })
 
 // Methods
 const normalizeCilindrata = (cilindrata: number, modello: string = '') => {

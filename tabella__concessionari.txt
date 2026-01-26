@@ -1,0 +1,80 @@
+create table public.concessionari (
+  id uuid not null default extensions.uuid_generate_v4 (),
+  nome character varying(255) not null,
+  email character varying(255) not null,
+  telefono character varying(50) null,
+  citta character varying(100) not null,
+  provincia character varying(10) not null,
+  regione character varying(50) null,
+  status character varying(20) null default 'pending'::character varying,
+  subscription_plan character varying(50) null default 'basic'::character varying,
+  subscription_status character varying(20) null default 'inactive'::character varying,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  anno_fondazione integer null,
+  descrizione text null,
+  dimensione character varying(50) null,
+  facebook text null,
+  instagram text null,
+  youtube text null,
+  immagini_officina text[] null,
+  immagini_showroom text[] null,
+  marchi_trattati text[] null,
+  orari_apertura jsonb null,
+  partita_iva character varying(20) null,
+  pec text null,
+ 
+  servizi text[] null,
+  specializzazione text[] null,
+  tipo_concessionario character varying(50) null,
+  via text null,
+  video_presentazione text null,
+  recensioni jsonb null,
+  is_attivo boolean null default true,
+  data_iscrizione date null default CURRENT_DATE,
+  user_id uuid null,
+  ragione_sociale character varying null,
+  cap numeric null,
+  rea numeric null,
+  fatturato_2024 numeric null,
+  sito text null,
+  constraint concessionari_pkey primary key (id),
+  constraint concessionari_email_key unique (email),
+  constraint concessionari_user_id_fkey foreign KEY (user_id) references auth.users (id),
+  constraint concessionari_status_check check (
+    (
+      (status)::text = any (
+        (
+          array[
+            'pending'::character varying,
+            'active'::character varying,
+            'suspended'::character varying
+          ]
+        )::text[]
+      )
+    )
+  ),
+  constraint concessionari_subscription_status_check check (
+    (
+      (subscription_status)::text = any (
+        (
+          array[
+            'active'::character varying,
+            'inactive'::character varying,
+            'cancelled'::character varying
+          ]
+        )::text[]
+      )
+    )
+  )
+) TABLESPACE pg_default;
+
+create index IF not exists idx_concessionari_status on public.concessionari using btree (status) TABLESPACE pg_default;
+
+create index IF not exists idx_concessionari_citta on public.concessionari using btree (citta) TABLESPACE pg_default;
+
+create index IF not exists idx_concessionari_user_id on public.concessionari using btree (user_id) TABLESPACE pg_default;
+
+create trigger update_concessionari_updated_at BEFORE
+update on concessionari for EACH row
+execute FUNCTION update_updated_at_column ();

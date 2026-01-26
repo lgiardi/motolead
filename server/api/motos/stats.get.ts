@@ -291,6 +291,34 @@ export default defineEventHandler(async (event) => {
       
       console.log(`📊 Statistiche localizzazione: ${linkRowsProcessed} collegamenti processati, ${linkRowsAdded} localizzazioni aggiunte, ${linkRowsSkippedDisponibile} saltati (non disponibili), ${linkRowsSkippedNoConc} saltati (concessionario non attivo), ${linkRowsSkippedNoProvincia} saltati (senza provincia)`)
       console.log(`📍 Province: ${provinciaLabelByKey.size}`)
+
+      // Fallback extra: se ci sono link ma nessuna provincia valida, usa i concessionari attivi/pending con marchi
+      if (provinciaLabelByKey.size === 0) {
+        const { data: allActiveConcessionari, error: allActiveError } = await supabase
+          .from('concessionari')
+          .select('id, provincia, status, marchi_trattati')
+          .or('status.eq.active,status.eq.pending')
+          .not('provincia', 'is', null)
+          .neq('provincia', '')
+
+        if (allActiveConcessionari && !allActiveError) {
+          const concessionariConMarche = allActiveConcessionari.filter(c =>
+            c.marchi_trattati && Array.isArray(c.marchi_trattati) && c.marchi_trattati.length > 0
+          )
+          concessionariConMarche.forEach(conc => {
+            const rawProvincia = (conc.provincia || '').toString().trim()
+            if (rawProvincia) {
+              const provinciaKey = rawProvincia.toLowerCase()
+              if (!provinciaLabelByKey.has(provinciaKey)) {
+                provinciaLabelByKey.set(provinciaKey, rawProvincia)
+              }
+            }
+          })
+          console.log(`✅ Fallback extra: aggiunte ${provinciaLabelByKey.size} province dai concessionari attivi con marchi`)
+        } else if (allActiveError) {
+          console.warn('⚠️ Fallback extra province non riuscito:', allActiveError)
+        }
+      }
     } else {
       console.warn('⚠️ Nessun collegamento moto-concessionari trovato. Uso fallback: province dai concessionari attivi.')
       

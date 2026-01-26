@@ -12,8 +12,8 @@ const supabase = createClient(supabaseUrl, supabaseKey, {
   }
 })
 
-// Funzione helper per recuperare le URL delle foto (fino a 10 foto disponibili da Google Places)
-async function getPhotoUrls(photos: any[], apiKey: string, maxPhotos: number = 10): Promise<string[]> {
+// Funzione helper per recuperare le URL delle foto (prime 5 foto del profilo Google My Business)
+async function getPhotoUrls(photos: any[], apiKey: string, maxPhotos: number = 5): Promise<string[]> {
   if (!photos || photos.length === 0) return []
   
   const photoUrls: string[] = []
@@ -56,7 +56,13 @@ interface BatchEnrichRequest {
 }
 
 export default defineEventHandler(async (event) => {
-  // RIABILITATO TEMPORANEAMENTE PER TEST
+  // DISABILITATO: Non fare chiamate API per ora
+  throw createError({
+    statusCode: 403,
+    statusMessage: 'Chiamate API a Google Places temporaneamente disabilitate. Il codice è pronto ma non eseguire ancora.'
+  })
+  
+  /* CODICE PRONTO MA DISABILITATO
   try {
     if (!googleApiKey) {
       throw createError({
@@ -72,10 +78,12 @@ export default defineEventHandler(async (event) => {
     const limit = forceRefresh ? undefined : (body.limit || 10)
 
     // Recupera ragione_sociale e nome da Supabase per il match
+    // TEMPORANEO: Filtra solo Genova per ora
     let query = supabase
       .from('concessionari')
       .select('id, ragione_sociale, nome')
       .eq('status', 'active')
+      .eq('citta', 'Genova') // Filtra solo Genova
       .not('ragione_sociale', 'is', null) // Solo quelli con ragione_sociale
     
     // Applica limite solo se non è force_refresh
@@ -151,26 +159,76 @@ export default defineEventHandler(async (event) => {
           await new Promise(resolve => setTimeout(resolve, 200))
         }
 
-        // Usa SOLO ragione_sociale per la ricerca su Google Places - Places API (New)
-        const searchQuery = concessionario.ragione_sociale
+        // Costruisci query di ricerca con ragione_sociale + categorie moto
+        // Prova con diverse combinazioni per trovare il concessionario
+        const categorieMoto = [
+          'Negozio di motociclette',
+          'concessionario moto',
+          'concessionario scooter'
+        ]
+        
+        // Crea query combinando ragione_sociale con ogni categoria
+        const searchQueries = [
+          `${concessionario.ragione_sociale} ${categorieMoto[0]}`,
+          `${concessionario.ragione_sociale} ${categorieMoto[1]}`,
+          `${concessionario.ragione_sociale} ${categorieMoto[2]}`,
+          concessionario.ragione_sociale // Fallback: solo ragione_sociale
+        ]
 
         const placesUrl = `https://places.googleapis.com/v1/places:searchText`
         const fieldMask = 'places.id,places.displayName,places.formattedAddress,places.addressComponents,places.rating,places.userRatingCount,places.internationalPhoneNumber,places.nationalPhoneNumber,places.websiteUri,places.location,places.photos,places.regularOpeningHours'
         
-        const response = await fetch(placesUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Goog-Api-Key': googleApiKey,
-            'X-Goog-FieldMask': fieldMask
-          },
-          body: JSON.stringify({
-            textQuery: searchQuery,
-            languageCode: 'it',
-            regionCode: 'IT',
-            pageSize: 1
+        // Prova ogni query finché non trova un risultato
+        let response = null
+        let searchQuery = searchQueries[0] // Default alla prima query
+        
+        for (const query of searchQueries) {
+          const searchResponse = await fetch(placesUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Goog-Api-Key': googleApiKey,
+              'X-Goog-FieldMask': fieldMask
+            },
+            body: JSON.stringify({
+              textQuery: query,
+              languageCode: 'it',
+              regionCode: 'IT',
+              pageSize: 1
+            })
           })
-        })
+          
+          if (searchResponse.ok) {
+            const data = await searchResponse.json()
+            if (data.places && data.places.length > 0) {
+              response = searchResponse
+              searchQuery = query
+              break // Trovato, esci dal loop
+            }
+          }
+          
+          // Piccolo delay tra tentativi
+          await new Promise(resolve => setTimeout(resolve, 100))
+        }
+        
+        // Se nessuna query ha funzionato, usa l'ultima risposta (o crea una risposta vuota)
+        if (!response) {
+          // Prova una chiamata finale con solo ragione_sociale
+          response = await fetch(placesUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Goog-Api-Key': googleApiKey,
+              'X-Goog-FieldMask': fieldMask
+            },
+            body: JSON.stringify({
+              textQuery: concessionario.ragione_sociale,
+              languageCode: 'it',
+              regionCode: 'IT',
+              pageSize: 1
+            })
+          })
+        }
 
         let googleData = null
         let stato = 'not_found'
@@ -185,9 +243,11 @@ export default defineEventHandler(async (event) => {
             const placeId = place.id
             stato = 'active'
             
-            // Chiama Place Details per ottenere più informazioni (email, foto, orari, etc.)
+            // Chiama Place Details per ottenere più informazioni (email, foto, orari, recensioni, etc.)
+            // IMPORTANTE: Per ottenere reviews serve Enterprise + Atmosphere SKU
+            // IMPORTANTE: Il FieldMask deve includere i campi specifici delle recensioni
             const detailsUrl = `https://places.googleapis.com/v1/places/${placeId}`
-            const detailsFieldMask = 'id,displayName,formattedAddress,addressComponents,rating,userRatingCount,internationalPhoneNumber,nationalPhoneNumber,websiteUri,emailAddress,location,photos,regularOpeningHours'
+            const detailsFieldMask = 'id,displayName,formattedAddress,addressComponents,rating,userRatingCount,internationalPhoneNumber,nationalPhoneNumber,websiteUri,emailAddress,location,photos,regularOpeningHours,reviews.text,reviews.rating,reviews.authorAttribution,reviews.publishTime'
             
             let detailsData = null
             try {
@@ -213,16 +273,17 @@ export default defineEventHandler(async (event) => {
             // Nome del concessionario da Google Places (displayName) - es. "Velmotor 2000 Honda Firenze"
             nomeConcessionarioGoogle = placeData?.displayName?.text || place?.displayName?.text || null
             
-            // Recupera le URL delle foto (incluse foto esterne)
+            // Recupera le URL delle prime 5 foto del profilo Google My Business
             const photos = placeData.photos || place.photos || []
-            const fotoUrls = await getPhotoUrls(photos, googleApiKey, 10) // Max 10 foto (include foto esterne)
+            const fotoUrls = await getPhotoUrls(photos, googleApiKey, 5) // Prime 5 foto
             
             const formattedAddress = placeData.formattedAddress || ''
             console.log(`📍 Indirizzo completo da Google Places per ${concessionario.ragione_sociale}: "${formattedAddress}"`)
             const capMatch = formattedAddress.match(/\b\d{5}\b/)
             const cap = capMatch ? capMatch[0] : null
             
-            // Estrai città e provincia dai componenti dell'indirizzo Google Places
+            // Estrai regione, città e provincia dai componenti dell'indirizzo Google Places
+            let regione = null
             let citta = null
             let provincia = null
             const addressComponents = placeData.addressComponents || []
@@ -237,6 +298,11 @@ export default defineEventHandler(async (event) => {
               // La provincia può essere:
               // - administrative_area_level_2 con longText (es. "Città Metropolitana di Firenze")
               // - administrative_area_level_3 in alcuni casi
+              
+              // Regione (administrative_area_level_1)
+              if (types.includes('administrative_area_level_1') && !regione) {
+                regione = longText
+              }
               
               // Città (locality)
               if (types.includes('locality') && !citta) {
@@ -269,6 +335,23 @@ export default defineEventHandler(async (event) => {
               }
             }
             
+            // IMPORTANTE: Il testo completo è in review.text.text (non review.text)
+            // Parsing corretto delle recensioni seguendo la struttura Places API New v1
+            const reviews = placeData.reviews || []
+            const ultime5Recensioni = (reviews ?? []).slice(0, 5).map((r: any) => {
+              // Il testo completo è in r.text.text
+              const testoCompleto = r.text?.text ?? ''
+              const autore = r.authorAttribution?.displayName ?? 'Anonimo'
+              
+              return {
+                autore: autore,
+                voto: r.rating ?? null,
+                testo: testoCompleto, // <-- QUI è il testo completo da r.text.text
+                data: r.publishTime ?? null,
+                lingua: r.text?.languageCode ?? null
+              }
+            })
+            
             googleData = {
               google_place_id: placeId,
               rating_medio: placeData.rating ? parseFloat(placeData.rating.toString()) : null,
@@ -278,12 +361,14 @@ export default defineEventHandler(async (event) => {
               sito_web: placeData.websiteUri || null,
               indirizzo_completo: formattedAddress,
               cap: cap,
+              regione: regione, // Aggiunta regione
               citta: citta,
               provincia: provincia,
               coordinate_lat: placeData.location?.latitude || null,
               coordinate_lng: placeData.location?.longitude || null,
-              foto_urls: fotoUrls.length > 0 ? fotoUrls : null, // Array di URL delle foto (o null se vuoto)
+              foto_urls: fotoUrls.length > 0 ? fotoUrls : null, // Prime 5 foto del profilo
               orari_apertura: placeData.regularOpeningHours || null, // Orari del negozio
+              ultime_5_recensioni: ultime5Recensioni.length > 0 ? ultime5Recensioni : null, // Ultime 5 recensioni
               ultimo_aggiornamento: new Date().toISOString(),
               prossimo_aggiornamento: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
               // NON includere 'stato' qui, viene aggiunto dopo in cacheData
@@ -441,4 +526,5 @@ export default defineEventHandler(async (event) => {
       statusMessage: error.statusMessage || 'Errore nel batch enrich Google Places'
     })
   }
+  */
 })

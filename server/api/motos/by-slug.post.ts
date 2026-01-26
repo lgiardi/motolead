@@ -71,6 +71,23 @@ function normalizeId(id: any): string {
   return idStr.toLowerCase()
 }
 
+function normalizeText(value: any): string {
+  if (!value) return ''
+  return String(value).trim().toLowerCase()
+}
+
+function safeJsonParse(value: any, fallback: any = null) {
+  if (value === null || value === undefined) return fallback
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value)
+    } catch (e) {
+      return fallback
+    }
+  }
+  return value
+}
+
 async function getMotoIdByCategoriaESlug(categoriaSlug: string, motoSlug: string): Promise<string | null> {
   const now = Date.now()
   const categoriaNorm = normalizeCategoriaSlug(categoriaSlug)
@@ -240,8 +257,8 @@ export default defineEventHandler(async (event) => {
           promozioni: row.promozioni,
           foto_principale: row.foto_principale,
           note: row.note,
-          rating_medio: 0, // Verrà sovrascritto da google_places_cache se presente
-          numero_recensioni: 0 // Verrà sovrascritto da google_places_cache se presente
+          rating_medio: 0, // Verrà sovrascritto da google_places_cache_legacy se presente
+          numero_recensioni: 0 // Verrà sovrascritto da google_places_cache_legacy se presente
         }
       })
       .filter(Boolean) as any[]
@@ -249,129 +266,81 @@ export default defineEventHandler(async (event) => {
     // Estrai le città uniche dai concessionari attivi
     const cittaDisponibili = [...new Set(concessionariConRating.map(c => c.concessionari?.citta).filter(Boolean))]
     
-    // Recupera dati Google Places dalla cache per tutti i concessionari
+    // Recupera dati Google Places legacy dalla cache per tutti i concessionari
     // IMPORTANTE: Usa gli ID originali per la query (Supabase gestisce la normalizzazione)
     const googlePlacesConcessionarioIds = concessionariConRating.map(c => c.concessionari.id).filter(Boolean)
     let googlePlacesCache = new Map()
     
     // Log: mostra gli ID cercati
     if (googlePlacesConcessionarioIds.length > 0) {
-      console.log(`🔍 Query cache Google Places per ${googlePlacesConcessionarioIds.length} concessionari`)
+      console.log(`🔍 Query cache Google Places legacy per ${googlePlacesConcessionarioIds.length} concessionari`)
       console.log(`   IDs cercati (primi 5):`, googlePlacesConcessionarioIds.slice(0, 5).map(id => ({ id, normalizzato: normalizeId(id) })))
     }
     
     if (googlePlacesConcessionarioIds.length > 0) {
-      // IMPORTANTE: Usa SERVICE_ROLE_KEY per leggere la cache (potrebbe avere RLS)
-      // Supabase gestisce automaticamente la normalizzazione degli UUID nella query
-      const { data: googleCache, error: googleCacheError } = await supabaseServiceRole
-        .from('google_places_cache')
-        .select('concessionario_id, nome_concessionario, rating_medio, numero_recensioni, telefono, email, sito_web, google_place_id, stato, citta, provincia, cap, indirizzo_completo, coordinate_lat, coordinate_lng, foto_urls, orari_apertura')
+      const { data: legacyCache, error: legacyCacheError } = await supabaseServiceRole
+        .from('google_places_cache_legacy')
+        .select('concessionario_id, nome_concessionario, rating_medio, numero_recensioni, telefono, sito_web, google_place_id, stato, citta, provincia, cap, indirizzo_completo, coordinate_lat, coordinate_lng, foto_urls, orari_apertura')
         .in('concessionario_id', googlePlacesConcessionarioIds)
-        // NON filtrare per stato - recupera tutti i dati disponibili
-      
-      // Log: risultato della query
-      if (googleCacheError) {
-        console.error('❌ Errore query cache Google Places:', {
-          message: googleCacheError.message,
-          details: googleCacheError.details,
-          hint: googleCacheError.hint,
-          code: googleCacheError.code
+
+      if (legacyCacheError) {
+        console.error('❌ Errore query cache Google Places legacy:', {
+          message: legacyCacheError.message,
+          details: legacyCacheError.details,
+          hint: legacyCacheError.hint,
+          code: legacyCacheError.code
         })
-      } else {
-        console.log(`📊 Query cache completata: ${googleCache?.length || 0} record trovati su ${googlePlacesConcessionarioIds.length} cercati`)
-        // Log dettagliato: mostra cosa è stato trovato
-        if (googleCache && googleCache.length > 0) {
-          console.log(`✅ Dati trovati nella cache (primi 3):`, googleCache.slice(0, 3).map(c => ({
-            concessionario_id: c.concessionario_id,
-            nome_concessionario: c.nome_concessionario || 'NULL',
-            rating_medio: c.rating_medio !== null && c.rating_medio !== undefined ? c.rating_medio : 'NULL',
-            telefono: c.telefono || 'NULL',
-            indirizzo_completo: c.indirizzo_completo ? c.indirizzo_completo.substring(0, 50) + '...' : 'NULL'
-          })))
-        } else {
-          console.log(`⚠️ ATTENZIONE: La query Supabase alla cache NON ha trovato NESSUN record!`)
-          console.log(`   IDs cercati:`, googlePlacesConcessionarioIds.slice(0, 5))
-          console.log(`   Verifica che i dati siano stati salvati correttamente nella tabella google_places_cache`)
-        }
-      }
-      
-      // Log dettagliato: confronta gli ID cercati con quelli trovati
-      if (googleCache && googleCache.length > 0) {
-        const foundIds = googleCache.map(c => c.concessionario_id)
-        const searchedIds = googlePlacesConcessionarioIds
-        const missingIds = searchedIds.filter(id => !foundIds.some(foundId => normalizeId(foundId) === normalizeId(id)))
-        
-        console.log(`📊 Cache Google Places: ${googleCache.length} record trovati su ${googlePlacesConcessionarioIds.length} cercati`)
-        if (missingIds.length > 0) {
-          console.log(`⚠️ ${missingIds.length} ID cercati ma non trovati:`, missingIds.slice(0, 5).map(id => ({ id, normalizzato: normalizeId(id) })))
-        }
-        console.log(`✅ ID trovati:`, foundIds.slice(0, 3).map(id => ({ id, normalizzato: normalizeId(id) })))
-      } else if (googlePlacesConcessionarioIds.length > 0) {
-        console.log(`❌ Nessun dato nella cache per ${googlePlacesConcessionarioIds.length} concessionari`)
-        console.log(`   IDs cercati (primi 3):`, googlePlacesConcessionarioIds.slice(0, 3).map(id => ({ id, normalizzato: normalizeId(id) })))
-      }
-      
-      if (googleCache && googleCache.length > 0) {
-        googleCache.forEach(cache => {
-          // Log dettagliato per ogni record recuperato dalla cache
-          console.log(`📦 Cache recuperata per concessionario_id ${cache.concessionario_id}:`, {
-            nome_concessionario: cache.nome_concessionario ? `"${cache.nome_concessionario}" ✅` : '❌ NULL',
-            rating_medio: cache.rating_medio !== null && cache.rating_medio !== undefined ? `${cache.rating_medio} ✅` : '❌ NULL',
-            numero_recensioni: cache.numero_recensioni !== null && cache.numero_recensioni !== undefined ? `${cache.numero_recensioni} ✅` : '❌ NULL',
-            telefono: cache.telefono ? `${cache.telefono} ✅` : '❌ NULL',
-            indirizzo_completo: cache.indirizzo_completo ? `"${cache.indirizzo_completo}" ✅` : '❌ NULL',
-            coordinate_lat: cache.coordinate_lat || '❌ NULL',
-            coordinate_lng: cache.coordinate_lng || '❌ NULL',
-            google_place_id: cache.google_place_id || '❌ NULL',
-            stato: cache.stato
-          })
-          
-          // Parse foto_urls se è una stringa JSON
+      } else if (legacyCache && legacyCache.length > 0) {
+        console.log(`📊 Query legacy completata: ${legacyCache.length} record trovati su ${googlePlacesConcessionarioIds.length} cercati`)
+        legacyCache.forEach(cache => {
           if (cache.foto_urls && typeof cache.foto_urls === 'string') {
             try {
               cache.foto_urls = JSON.parse(cache.foto_urls)
             } catch (e) {
-              console.warn(`⚠️ Errore parsing foto_urls per ${cache.concessionario_id}:`, e)
+              console.warn(`⚠️ Errore parsing foto_urls legacy per ${cache.concessionario_id}:`, e)
               cache.foto_urls = []
             }
           }
-          // Parse orari_apertura se è una stringa JSON
           if (cache.orari_apertura && typeof cache.orari_apertura === 'string') {
             try {
               cache.orari_apertura = JSON.parse(cache.orari_apertura)
             } catch (e) {
-              console.warn(`⚠️ Errore parsing orari_apertura per ${cache.concessionario_id}:`, e)
+              console.warn(`⚠️ Errore parsing orari_apertura legacy per ${cache.concessionario_id}:`, e)
               cache.orari_apertura = null
             }
           }
-          // IMPORTANTE: Normalizza l'ID prima di salvarlo nella Map
+          cache.ultime_5_recensioni = Array.isArray(cache.ultime_5_recensioni)
+            ? cache.ultime_5_recensioni
+            : safeJsonParse(cache.ultime_5_recensioni, [])
+
           const cacheId = cache.concessionario_id
           const normalizedCacheId = normalizeId(cacheId)
-          
-          // Log dettagliato per ogni record salvato
-          console.log(`💾 Salvataggio nella Map - cacheId:`, { 
-            originale: cacheId,
-            normalizzato: normalizedCacheId,
-            type: typeof cacheId,
-            hasNomeConcessionario: !!cache.nome_concessionario,
-            hasRating: cache.rating_medio !== null && cache.rating_medio !== undefined,
-            hasTelefono: !!cache.telefono,
-            hasIndirizzo: !!cache.indirizzo_completo
-          })
-          
-          // Salva con ID normalizzato come chiave principale
+          // Salva direttamente la cache legacy (unica fonte)
           googlePlacesCache.set(normalizedCacheId, cache)
-          // Salva anche con l'ID originale per compatibilità
           if (normalizedCacheId !== String(cacheId)) {
             googlePlacesCache.set(String(cacheId), cache)
           }
         })
-        // Log rimosso per ridurre rumore nel terminale
       } else {
-        console.log(`ℹ️ Nessun dato Google Places in cache per ${googlePlacesConcessionarioIds.length} concessionari. Esegui batch-enrich per popolare la cache.`)
+        console.log(`ℹ️ Nessun dato Google Places legacy per ${googlePlacesConcessionarioIds.length} concessionari`)
         console.log(`🔍 IDs cercati:`, googlePlacesConcessionarioIds)
       }
     }
+    
+    const marcheResponse = await supabase
+      .from('marche')
+      .select('id, nome, logo_url')
+    if (marcheResponse.error) {
+      console.error('❌ Errore nel recupero marchi:', marcheResponse.error)
+    }
+    const marcheData = Array.isArray(marcheResponse.data) ? marcheResponse.data : []
+    const marcheMap = new Map<string, any>()
+    marcheData.forEach(row => {
+      const key = normalizeText(row?.nome)
+      if (key) {
+        marcheMap.set(key, row)
+      }
+    })
     
     // Trasforma i dati per il frontend con mappatura completa dei campi tecnici
     const motoData = {
@@ -513,6 +482,48 @@ export default defineEventHandler(async (event) => {
         // Usa i dati se disponibili, anche se lo stato non è 'active' (potrebbero essere dati parziali)
         // IMPORTANTE: considera hasGoogleData true se ci sono QUALSIASI dati utili, anche se stato non è 'active'
         // Se googleData esiste, significa che è stato trovato nella cache, quindi haGoogleData = true
+        const heroImages = Array.isArray(googleData?.foto_urls)
+          ? googleData.foto_urls.filter(Boolean)
+          : []
+        const testimonialsRaw = Array.isArray(googleData?.ultime_5_recensioni)
+          ? googleData.ultime_5_recensioni
+          : []
+        const normalizedTestimonials = testimonialsRaw.map((item: any) => ({
+          author:
+            item?.autore || item?.nome || item?.author_name || 'Cliente soddisfatto',
+          rating: Number(item?.voto ?? item?.rating ?? 5),
+          content: item?.testo || item?.commento || '',
+          date: item?.data || item?.date || null
+        }))
+        const marchiList = Array.isArray(c.concessionari.marchi_trattati)
+          ? c.concessionari.marchi_trattati
+          : []
+        const marchiLoghi = marchiList
+          .map((marca: string) => {
+            const normalizedMarca = normalizeText(marca)
+            const matched = normalizedMarca ? marcheMap.get(normalizedMarca) : null
+            return {
+              name: marca,
+              logo_url: matched?.logo_url || null
+            }
+          })
+          .filter((marca: any) => marca.name)
+        const seoParagraphs = [
+          `${c.concessionari.nome || 'Questo concessionario'} è il punto di riferimento per moto premium a ${
+            googleData?.citta || c.concessionari.citta || 'Genova'
+          }, con un focus su qualità, assistenza e personalizzazione.`,
+          `Scegliere ${c.concessionari.nome || 'questo dealer'} significa affidarsi a professionisti del mondo Honda, Ducati, Benelli, Betamotor e Yamaha, con oltre 20 anni di esperienza nelle consegne tempestive e nel supporto post-vendita.`
+        ]
+        const addressLabel = (
+          googleData?.indirizzo_completo ||
+          `${c.concessionari.via || ''} ${c.concessionari.citta || ''}`.trim()
+        ).trim()
+        const contactSummary = {
+          telefono: googleData?.telefono ?? c.concessionari.telefono ?? null,
+          email: googleData?.email ?? c.concessionari.email ?? null,
+          indirizzo: addressLabel || null,
+          orari: googleData?.orari_apertura ?? null
+        }
         const hasGoogleData = !!googleData
         
         // Log rimosso per ridurre rumore nel terminale - nessuna chiamata API, solo lettura cache
@@ -562,6 +573,12 @@ export default defineEventHandler(async (event) => {
           indirizzo_completo: googleData?.indirizzo_completo ?? null, // Indirizzo completo da Google Places (esattamente come nella cache)
           coordinate_lat: googleData?.coordinate_lat ?? null, // Coordinate latitudine
           coordinate_lng: googleData?.coordinate_lng ?? null, // Coordinate longitudine
+          hero_images: heroImages,
+          testimonials: normalizedTestimonials,
+          marchi_loghi: marchiLoghi,
+          seo_paragraphs: seoParagraphs,
+          contact_summary: contactSummary,
+          hero_rating: googleData?.rating_medio ?? null,
           // Dati moto-concessionario (sempre da Supabase)
           prezzo_speciale: c.prezzo_speciale,
           disponibile: c.disponibile,
