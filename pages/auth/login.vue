@@ -89,8 +89,9 @@ const handleLogin = async () => {
     }
 
     if (data.user) {
-      // Redirect alla home dopo il login
-      await navigateTo('/')
+      const route = useRoute()
+      const redirectTo = route.query.redirect || '/'
+      await navigateTo(typeof redirectTo === 'string' ? redirectTo : '/')
     }
     
   } catch (err) {

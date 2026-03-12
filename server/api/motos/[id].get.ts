@@ -1,8 +1,7 @@
-import { createClient } from '@supabase/supabase-js'
+import { getSupabaseClient } from '~/server/utils/supabase'
+import { normalizeImageUrl, normalizeImageUrls } from '~/server/utils/normalizeImageUrl'
 
-const supabaseUrl = process.env.SUPABASE_URL || 'https://xffcrstnyfjthlaurlyx.supabase.co'
-const supabaseKey = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTgwNjA4OTgsImV4cCI6MjA3MzYzNjg5OH0.ksZs9k0fYCUZ0nKvF-s8LNL3SQQbppifIbtTVxpyQUE'
-const supabase = createClient(supabaseUrl, supabaseKey)
+const supabase = getSupabaseClient()
 
 export default defineEventHandler(async (event) => {
     const motoId = getRouterParam(event, 'id')
@@ -180,8 +179,8 @@ export default defineEventHandler(async (event) => {
       anno_fine_produzione: moto.anno_fine_produzione,
       garanzia: moto.garanzia,
       optional: moto.optional,
-      immagineUrl: moto.immagine_copertina, // Ora contiene l'URL reale
-      immaginiGallery: moto.immagini_gallery || [], // Ora contiene gli URL reali
+      immagineUrl: normalizeImageUrl(moto.immagine_copertina),
+      immaginiGallery: normalizeImageUrls(moto.immagini_gallery),
       link: moto.link,
       alesaggio: moto.alesaggio,
       corsa: moto.corsa,

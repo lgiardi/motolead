@@ -49,6 +49,13 @@
               <span v-if="moto.km_zero" class="px-3 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">
                 KM Zero
               </span>
+              <!-- Badge Test ride (da moto_concessionari) -->
+              <span v-if="getTestRideValue(moto) === true" class="px-3 py-1 rounded-full text-xs font-semibold bg-black text-white border-2 border-[#90c149]">
+                Test ride disponibile
+              </span>
+              <span v-else-if="getTestRideValue(moto) === false" class="px-3 py-1 rounded-full text-xs font-semibold bg-gray-200 text-gray-600">
+                No test ride
+              </span>
             </div>
             <p class="text-gray-600 mt-1">{{ moto.categoria }} • {{ moto.cilindrata }}cc</p>
             <!-- Prezzi -->
@@ -282,7 +289,10 @@ const loadDealerMotos = async () => {
         
         const combinedMoto = {
           ...supabaseMoto, // Dati da Supabase (marca, modello, allestimento, categoria, cilindrata, immagine_copertina)
-          ...mc, // Dati da moto_concessionari (id, prezzo_speciale, quantita, colore, promozioni, note, foto_principale, foto_gallery)
+          ...mc, // Dati da moto_concessionari
+          // Campi espliciti da moto_concessionari (stato_consegna, test_ride)
+          stato_consegna: mc.stato_consegna ?? 'ordinabili',
+          test_ride: mc.test_ride === true || mc.test_ride === 'true',
           // Preserva l'ID del record moto_concessionari per l'eliminazione
           motoConcessionariId: mc.id,
           motoId: mc.moto_id,
@@ -342,6 +352,12 @@ const getActivePromotions = (promozioniJson) => {
   } catch (e) {
     return []
   }
+}
+
+// Funzione per ottenere il valore test_ride da moto_concessionari
+const getTestRideValue = (moto) => {
+  if (moto.test_ride === false || moto.test_ride === 'false') return false
+  return moto.test_ride !== undefined && moto.test_ride !== null ? true : null
 }
 
 // Funzione per ottenere l'etichetta dello stato consegna

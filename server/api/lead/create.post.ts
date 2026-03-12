@@ -1,8 +1,6 @@
-import { createClient } from '@supabase/supabase-js'
+import { getSupabaseClient } from '~/server/utils/supabase'
 
-const supabaseUrl = process.env.SUPABASE_URL || 'https://xffcrstnyfjthlaurlyx.supabase.co'
-const supabaseKey = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTgwNjA4OTgsImV4cCI6MjA3MzYzNjg5OH0.ksZs9k0fYCUZ0nKvF-s8LNL3SQQbppifIbtTVxpyQUE'
-const supabase = createClient(supabaseUrl, supabaseKey)
+const supabase = getSupabaseClient()
 
 export default defineEventHandler(async (event) => {
   try {
@@ -19,14 +17,19 @@ export default defineEventHandler(async (event) => {
       emailCliente, 
       telefonoCliente, 
       messaggio, 
-      tipoRichiesta = 'moto_nuova' 
+      tipoRichiesta = 'moto_nuova',
+      fonte = 'sito_web',
+      interesse,
+      quando_ti_serve,
+      preferenza_disponibilita,
+      test_ride
     } = body
 
-    // Validazione dei campi obbligatori
-    if (!concessionarioId || !nomeCliente || !emailCliente) {
+    // Validazione: nomeCliente e emailCliente obbligatori. concessionarioId opzionale (lead broker ProntoMoto)
+    if (!nomeCliente || !emailCliente) {
       throw createError({
         statusCode: 400,
-        statusMessage: 'Campi obbligatori mancanti: concessionarioId, nomeCliente, emailCliente'
+        statusMessage: 'Campi obbligatori mancanti: nomeCliente, emailCliente'
       })
     }
 
@@ -55,10 +58,10 @@ export default defineEventHandler(async (event) => {
       tipoRichiesta: finalTipoRichiesta
     })
 
-    // Prepara i dati del lead
+    // Prepara i dati del lead (concessionario_id null per lead broker ProntoMoto)
     const leadData: any = {
       conversazione_id: conversazioneId || null,
-      concessionario_id: concessionarioId,
+      concessionario_id: concessionarioId || null,
       nome_cliente: nomeCliente,
       email_cliente: emailCliente,
       telefono_cliente: telefonoCliente || null,
@@ -66,7 +69,17 @@ export default defineEventHandler(async (event) => {
       tipo_richiesta: finalTipoRichiesta,
       status: 'nuovo',
       priorita: 'media',
-      fonte: 'sito_web'
+      fonte: fonte
+    }
+
+    // Form qualificazione (lead broker): salva in dati_qualificazione
+    if (interesse != null || quando_ti_serve != null || preferenza_disponibilita != null || test_ride != null) {
+      leadData.dati_qualificazione = {
+        ...(interesse != null && interesse !== '' && { interesse }),
+        ...(quando_ti_serve != null && quando_ti_serve !== '' && { quando_ti_serve }),
+        ...(preferenza_disponibilita != null && preferenza_disponibilita !== '' && { preferenza_disponibilita }),
+        ...(test_ride != null && test_ride !== '' && { test_ride })
+      }
     }
 
     // Aggiungi i campi specifici in base al tipo di richiesta
@@ -111,8 +124,8 @@ export default defineEventHandler(async (event) => {
 
     console.log('✅ Lead creato con successo:', leadResult.id)
 
-    // Se il tipo richiesta è 'appuntamento', crea anche un appuntamento
-    if (tipoRichiesta === 'appuntamento') {
+    // Se il tipo richiesta è 'appuntamento' e c'è un concessionario, crea anche un appuntamento
+    if (tipoRichiesta === 'appuntamento' && concessionarioId) {
       const appointmentData: any = {
         lead_id: leadResult.id,
         conversazione_id: conversazioneId || null,

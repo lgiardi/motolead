@@ -20,11 +20,26 @@ export function categoryToSlug(categoria) {
 // Funzione per creare slug da marca e modello
 export function createSlug(marca, modello) {
   if (!marca || !modello) return ''
-  
-  const marcaSlug = marca.toLowerCase().replace(/\s+/g, '-')
-  const modelloSlug = modello.toLowerCase().replace(/\s+/g, '-')
-  
-  return `${marcaSlug}-${modelloSlug}`
+
+  const slugify = (value) =>
+    String(value)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
+
+  const marcaSlug = slugify(marca)
+  const modelloSlug = slugify(modello)
+
+  return [marcaSlug, modelloSlug].filter(Boolean).join('-')
+}
+
+// Normalizza uno slug esistente (robusto per caratteri speciali)
+export function normalizeSlug(slug) {
+  if (!slug) return ''
+  return String(slug)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
 }
 
 // Funzione per creare URL completo

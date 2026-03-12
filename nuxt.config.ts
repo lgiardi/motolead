@@ -2,10 +2,20 @@
 export default defineNuxtConfig({
   pages: true,
   compatibilityDate: '2025-07-15',
-  devtools: { enabled: true },
+  devtools: { enabled: false },
 
   modules: ['@nuxtjs/tailwindcss'],
-  css: ['leaflet/dist/leaflet.css'],
+  css: ['leaflet/dist/leaflet.css', '~/assets/css/lista-mvp.css'],
+
+  app: {
+    head: {
+      link: [
+        { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
+        { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
+        { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap' }
+      ]
+    }
+  },
 
   devServer: {
     port: 3002
@@ -14,8 +24,11 @@ export default defineNuxtConfig({
   // HMR stabile su Windows/Cursor + esclude cartelle pesanti dal watcher
   vite: {
     viteNode: {
-      requestTimeout: 180000, // 3 minuti (prova 120000 o 300000 se serve)
+      requestTimeout: 180000,
       maxRetryAttempts: 3
+    },
+    optimizeDeps: {
+      include: ['@supabase/supabase-js']
     },
     server: {
       hmr: {
@@ -25,8 +38,7 @@ export default defineNuxtConfig({
         host: 'localhost'
       },
       watch: {
-        usePolling: true,
-        interval: 200,
+        usePolling: false,
         ignored: [
           '**/downloaded-images/**',
           '**/data/**',
@@ -35,7 +47,9 @@ export default defineNuxtConfig({
           '**/.git/**',
           '**/node_modules/**',
           '**/.nuxt/**',
-          '**/.output/**'
+          '**/.output/**',
+          '**/brand/**',
+          '**/scripts/**'
         ]
       }
     }
@@ -57,7 +71,9 @@ export default defineNuxtConfig({
 
     // Server-side only
     supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
-    
+    // Email superadmin per accesso area admin (solo server)
+    superadminEmail: process.env.NUXT_SUPERADMIN_EMAIL || process.env.SUPERADMIN_EMAIL || '',
+
     // Google Places API
     googlePlacesApiKey: process.env.GOOGLE_PLACES_API_KEY || ''
   }

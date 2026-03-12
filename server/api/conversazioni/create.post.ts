@@ -1,26 +1,11 @@
-import { createClient } from '@supabase/supabase-js'
 import { sendNewConversationNotification, sendWelcomeEmailToCustomer } from '~/utils/emailService'
+import { getSupabaseServiceClient } from '~/server/utils/supabase'
 
-const config = useRuntimeConfig()
-const supabaseUrl = config.public.supabaseUrl
-const supabaseAnonKey = config.public.supabaseAnonKey
-const supabaseServiceKey = config.supabaseServiceRoleKey
+// Client con Service Key per bypassare RLS
+const supabase = getSupabaseServiceClient()
 
-// Client con Service Key per bypassare RLS (se disponibile)
-const supabase = supabaseServiceKey ? createClient(supabaseUrl, supabaseServiceKey, {
-  auth: {
-    autoRefreshToken: false,
-    persistSession: false
-  }
-}) : createClient(supabaseUrl, supabaseAnonKey)
-
-// Client admin per creazione utenti (solo se abbiamo la service key)
-const supabaseAdmin = supabaseServiceKey ? createClient(supabaseUrl, supabaseServiceKey, {
-  auth: {
-    autoRefreshToken: false,
-    persistSession: false
-  }
-}) : null
+// Client admin per creazione utenti
+const supabaseAdmin = getSupabaseServiceClient()
 
 export default defineEventHandler(async (event) => {
   try {

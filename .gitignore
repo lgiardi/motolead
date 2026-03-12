@@ -32,6 +32,11 @@ cursor_*.txt
 # File di backup
 *.backup
 **/*.backup
+*.bak
+**/*.bak
+
+# File di contesto locale Cursor
+context.json
 
 # File temporanei e di test
 temp_*

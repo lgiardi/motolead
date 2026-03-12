@@ -1,9 +1,6 @@
-import { createClient } from '@supabase/supabase-js'
+import { getSupabaseServiceClient } from '~/server/utils/supabase'
 
-const supabaseUrl = process.env.SUPABASE_URL || 'https://xffcrstnyfjthlaurlyx.supabase.co'
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1ODA2MDg5OCwiZXhwIjoyMDczNjM2ODk4fQ.Kij1kL_Ja1i0zEAguZ0gooRv-YCic-THL-DDfLVubBY'
-
-const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey)
+const supabaseAdmin = getSupabaseServiceClient()
 
 export default defineEventHandler(async (event) => {
   try {
@@ -149,6 +146,7 @@ export default defineEventHandler(async (event) => {
     }
 
     // Aggiungi la relazione moto_concessionari
+    const testRide = motoData.test_ride === true || motoData.test_ride === 'true'
     const insertData = {
       moto_id: motoData.moto_id,
       concessionario_id: dealerId,
@@ -160,6 +158,7 @@ export default defineEventHandler(async (event) => {
       stato_consegna: statoConsegna,
       data_arrivo: dataArrivo,
       km_zero: motoData.km_zero || false,
+      test_ride: testRide,
       promozioni: promozioni,
       foto_principale: motoData.foto_principale && motoData.foto_principale.trim() !== '' ? motoData.foto_principale.trim() : null,
       foto_gallery: fotoGallery,

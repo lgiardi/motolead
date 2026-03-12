@@ -1,28 +1,9 @@
-import { createClient } from '@supabase/supabase-js'
+import { getSupabaseClient, getSupabaseServiceClient } from '~/server/utils/supabase'
+import { normalizeImageUrl, normalizeImageUrls } from '~/server/utils/normalizeImageUrl'
 
-const supabaseUrl = process.env.SUPABASE_URL || 'https://xffcrstnyfjthlaurlyx.supabase.co'
-const supabaseKey = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTgwNjA4OTgsImV4cCI6MjA3MzYzNjg5OH0.ksZs9k0fYCUZ0nKvF-s8LNL3SQQbppifIbtTVxpyQUE'
-const supabase = createClient(supabaseUrl, supabaseKey)
-
+const supabase = getSupabaseClient()
 // Client separato con SERVICE_ROLE_KEY per leggere la cache Google Places
-// (necessario se RLS è abilitato sulla tabella google_places_cache)
-const supabaseServiceRole = process.env.SUPABASE_SERVICE_ROLE_KEY 
-  ? createClient(supabaseUrl, process.env.SUPABASE_SERVICE_ROLE_KEY, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false
-      }
-    })
-  : supabase // Fallback a ANON_KEY se SERVICE_ROLE_KEY non disponibile
-
-// Cache in memoria per categoria: evita di riscaricare tutte le moto ogni volta
-// key: categoriaSlug -> { index: Map<motoSlug, motoId>, builtAt }
-const motoSlugIndexByCategoria = new Map<string, { index: Map<string, string>; builtAt: number }>()
-const MOTO_SLUG_INDEX_TTL_MS = 10 * 60 * 1000
-
-// Cache in memoria per dettaglio moto (risposta già pronta)
-const motoDetailCache = new Map<string, { data: any; builtAt: number }>()
-const MOTO_DETAIL_TTL_MS = 5 * 60 * 1000
+const supabaseServiceRole = getSupabaseServiceClient()
 
 // Funzione per convertire categoria in slug URL
 function categoryToSlug(categoria: string): string {
@@ -46,16 +27,53 @@ function categoryToSlug(categoria: string): string {
 // Funzione per creare slug da marca e modello
 function createSlug(marca: string, modello: string): string {
   if (!marca || !modello) return ''
-  
-  const marcaSlug = marca.toLowerCase().replace(/\s+/g, '-')
-  const modelloSlug = modello.toLowerCase().replace(/\s+/g, '-')
-  
-  return `${marcaSlug}-${modelloSlug}`
+
+  const slugify = (value: string): string =>
+    String(value)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
+
+  const marcaSlug = slugify(marca)
+  const modelloSlug = slugify(modello)
+
+  return [marcaSlug, modelloSlug].filter(Boolean).join('-')
+}
+
+function normalizeSlug(value: any): string {
+  if (!value) return ''
+  return String(value)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
 }
 
 function normalizeCategoriaSlug(categoria: string): string {
   if (!categoria) return 'moto'
   return categoria.toLowerCase().replace(/\s+/g, '-')
+}
+
+function categoriaCandidatesFromSlug(categoriaSlug: string): string[] {
+  const slug = normalizeCategoriaSlug(categoriaSlug)
+  const map: Record<string, string[]> = {
+    moto: ['Altro', 'Moto'],
+    naked: ['Naked'],
+    scooter: ['Scooter Ruote alte', 'Scooter Ruote basse'],
+    turismo: ['Turismo'],
+    sportive: ['Sportive'],
+    enduro: ['Enduro Stradale'],
+    cross: ['Cross'],
+    adventure: ['Adventure'],
+    cruiser: ['Cruiser'],
+    touring: ['Touring']
+  }
+  const normalized = slug.replace(/-/g, ' ')
+  const candidates = [
+    ...(map[slug] || []),
+    slug,
+    normalized
+  ].filter(Boolean)
+  return Array.from(new Set(candidates))
 }
 
 // Funzione per normalizzare gli ID (UUID) in modo consistente
@@ -89,33 +107,29 @@ function safeJsonParse(value: any, fallback: any = null) {
 }
 
 async function getMotoIdByCategoriaESlug(categoriaSlug: string, motoSlug: string): Promise<string | null> {
-  const now = Date.now()
   const categoriaNorm = normalizeCategoriaSlug(categoriaSlug)
-  const cache = motoSlugIndexByCategoria.get(categoriaNorm)
-  if (cache && now - cache.builtAt < MOTO_SLUG_INDEX_TTL_MS) {
-    return cache.index.get(motoSlug) || null
-  }
-
-  // Ricostruisci indice SOLO per la categoria richiesta (molto più veloce)
+  const categoriaCandidates = categoriaCandidatesFromSlug(categoriaSlug)
+  const motoSlugNorm = normalizeSlug(motoSlug)
+  // Ricostruisci indice SOLO per la categoria richiesta
   let motos: any[] | null = null
   let error: any = null
 
-  // 1) tentativo diretto: categoria già in formato slug
-  const res1 = await supabase
-    .from('moto')
-    .select('id, marca, modello, categoria')
-    .eq('is_disponibile', true)
-    .eq('categoria', categoriaNorm)
-  motos = res1.data || null
-  error = res1.error
-
-  // 2) fallback: categoria in DB potrebbe avere spazi (es. "scooter ruote basse")
-  if ((!motos || motos.length === 0) && !error) {
-    const categoriaSpazi = categoriaNorm.replace(/-/g, ' ')
-    const res2 = await supabase
+  // 1) tentativo diretto: categoria mappata (scooter -> ruote alte/basse)
+  if (categoriaCandidates.length > 0) {
+    const res1 = await supabaseServiceRole
       .from('moto')
       .select('id, marca, modello, categoria')
-      .eq('is_disponibile', true)
+      .in('categoria', categoriaCandidates)
+    motos = res1.data || null
+    error = res1.error
+  }
+
+  // 2) fallback: categoria in DB potrebbe avere spazi/varianti
+  if ((!motos || motos.length === 0) && !error) {
+    const categoriaSpazi = categoriaNorm.replace(/-/g, ' ')
+    const res2 = await supabaseServiceRole
+      .from('moto')
+      .select('id, marca, modello, categoria')
       .ilike('categoria', categoriaSpazi)
     motos = res2.data || null
     error = res2.error
@@ -126,69 +140,98 @@ async function getMotoIdByCategoriaESlug(categoriaSlug: string, motoSlug: string
     return null
   }
 
+  // 3) fallback robusto: scansiona tutte le moto e trova lo slug
+  if (!motos || motos.length === 0) {
+    const scanLimit = 1000
+    let offset = 0
+    while (true) {
+      const scanRes = await supabaseServiceRole
+        .from('moto')
+        .select('id, marca, modello, categoria')
+        .range(offset, offset + scanLimit - 1)
+
+      if (scanRes.error) {
+        console.error('Errore Supabase nel fallback globale per slug:', scanRes.error)
+        return null
+      }
+      const rows = scanRes.data || []
+      if (rows.length === 0) break
+      for (const m of rows) {
+        const slug = createSlug(m.marca, m.modello)
+        const normalized = normalizeSlug(slug)
+        if (normalized && normalized === motoSlugNorm && m.id) {
+          return m.id.toString()
+        }
+      }
+      if (rows.length < scanLimit) break
+      offset += scanLimit
+    }
+  }
+
   const idx = new Map<string, string>()
   for (const m of motos || []) {
     const slug = createSlug(m.marca, m.modello)
     if (!slug || !m.id) continue
-    if (!idx.has(slug)) idx.set(slug, m.id.toString())
+    const normalized = normalizeSlug(slug)
+    if (normalized && !idx.has(normalized)) idx.set(normalized, m.id.toString())
   }
 
-  motoSlugIndexByCategoria.set(categoriaNorm, { index: idx, builtAt: now })
-  return idx.get(motoSlug) || null
+  return idx.get(motoSlugNorm) || null
 }
 
 export default defineEventHandler(async (event) => {
   try {
+    setHeader(event, 'Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate')
+    setHeader(event, 'Pragma', 'no-cache')
+    setHeader(event, 'Expires', '0')
+    setHeader(event, 'Surrogate-Control', 'no-store')
     const body = await readBody(event)
-    const { categoria, slug, citta } = body
+    const { categoria, slug, citta, id } = body
     
-    if (!categoria || !slug) {
-      throw createError({
-        statusCode: 400,
-        statusMessage: 'Categoria e slug sono richiesti'
-      })
+    let motoId = id ? normalizeId(id) : null
+    
+    // Se abbiamo ID, lookup diretto (senza filtro is_disponibile per non perdere moto valide)
+    let motoTrovata: any = null
+    if (motoId) {
+      const { data, error: motoError } = await supabaseServiceRole
+        .from('moto')
+        .select('*')
+        .eq('id', motoId)
+        .single()
+
+      if (motoError) {
+        console.error(`❌ Lookup per ID ${motoId} fallito:`, motoError)
+      }
+      if (!motoError && data) motoTrovata = data
     }
     
-    // Lookup veloce: categoria+slug -> id (cache in memoria)
-    // Nota: in DB la categoria può avere maiuscole/spazi: prova più varianti
-    const categoriaNorm = normalizeCategoriaSlug(categoria)
-    const motoId =
-      (await getMotoIdByCategoriaESlug(categoriaNorm, slug)) ||
-      (await getMotoIdByCategoriaESlug(categoria, slug))
-    if (!motoId) {
-      throw createError({ statusCode: 404, statusMessage: 'Moto non trovata' })
+    // Fallback: lookup per categoria+slug se non trovato con ID
+    if (!motoTrovata && categoria && slug) {
+      const idFromSlug = await getMotoIdByCategoriaESlug(categoria, slug)
+      if (idFromSlug) {
+        motoId = idFromSlug
+        const { data, error: motoError } = await supabaseServiceRole
+          .from('moto')
+          .select('*')
+          .eq('id', motoId)
+          .single()
+        if (!motoError && data) motoTrovata = data
+      }
     }
 
-    // Cache hit: restituisci subito (UX super veloce)
-    // NOTA: Disabilitata temporaneamente per debug - la cache potrebbe servire dati vecchi senza Google Places
-    // const cached = motoDetailCache.get(motoId)
-    // if (cached && Date.now() - cached.builtAt < MOTO_DETAIL_TTL_MS) {
-    //   return {
-    //     ...cached.data,
-    //     cittaSelezionata: citta || null
-    //   }
-    // }
-
-    // Recupera solo la moto trovata (1 riga)
-    const { data: motoTrovata, error: motoError } = await supabase
-      .from('moto')
-      .select('*')
-      .eq('id', motoId)
-      .single()
-
-    if (motoError || !motoTrovata) {
-      console.error('Errore Supabase nel recupero moto singola:', motoError)
+    if (!motoTrovata) {
+      console.error(`❌ Moto non trovata — id: ${motoId}, categoria: ${categoria}, slug: ${slug}`)
       throw createError({
         statusCode: 404,
         statusMessage: 'Moto non trovata',
-        data: motoError?.message
+        data: 'Moto non trovata con i parametri forniti'
       })
     }
     
     // Recupera collegamenti moto-concessionari (senza join pesante)
     const { data: linkRows, error: linkError } = await supabase
       .from('moto_concessionari')
-      .select('concessionario_id, prezzo_speciale, disponibile, quantita, colore, promozioni, foto_principale, note, moto_id')
+      .select('concessionario_id, prezzo_speciale, disponibile, quantita, colore, promozioni, foto_principale, note, moto_id, stato_consegna, test_ride')
       .eq('moto_id', motoTrovata.id.toString())
 
     if (linkError) {
@@ -197,15 +240,13 @@ export default defineEventHandler(async (event) => {
 
     const linkSafe = (linkRows || []).filter(Boolean)
     const concessionarioIds = Array.from(new Set(linkSafe.map(r => r.concessionario_id).filter(Boolean))) as string[]
-    
-    console.log(`📋 Concessionario IDs da moto_concessionari:`, concessionarioIds.slice(0, 3).map(id => ({ id, type: typeof id })))
 
     // Recupera concessionari (solo active)
     let concessionariById = new Map<string, any>()
     if (concessionarioIds.length > 0) {
       const { data: concessionari, error: concError } = await supabase
         .from('concessionari')
-        .select('id, nome, citta, provincia, telefono, email, via, status, ragione_sociale, cap')
+        .select('id, nome, citta, provincia, telefono, email, via, status, ragione_sociale, cap, tipo_concessionario, marche_ufficiali')
         .in('id', concessionarioIds)
         .eq('status', 'active')
 
@@ -226,25 +267,6 @@ export default defineEventHandler(async (event) => {
         const conc = concessionariById.get(row.concessionario_id)
         if (!conc) return null
 
-        // Log per debug: confronta gli ID (solo per VELMOTOR per debug)
-        if (conc.nome && conc.nome.includes('VELMOTOR')) {
-          console.log(`🔍 VELMOTOR - ID confronto:`, {
-            from_moto_concessionari: row.concessionario_id,
-            from_concessionari_table: conc.id,
-            types: {
-              moto_concessionari: typeof row.concessionario_id,
-              concessionari: typeof conc.id
-            },
-            normalized: {
-              moto_concessionari: normalizeId(row.concessionario_id),
-              concessionari: normalizeId(conc.id)
-            },
-            areEqual: row.concessionario_id === conc.id,
-            areEqualAsString: String(row.concessionario_id) === String(conc.id),
-            areEqualNormalized: normalizeId(row.concessionario_id) === normalizeId(conc.id)
-          })
-        }
-
         // Mantieni logica precedente: non filtriamo per città qui (lo fa il frontend)
         // Rating e recensioni vengono solo da google_places_cache (non più da recensioni_concessionari)
         // I valori di default (0) verranno sovrascritti dai dati della cache Google Places se presenti
@@ -257,6 +279,8 @@ export default defineEventHandler(async (event) => {
           promozioni: row.promozioni,
           foto_principale: row.foto_principale,
           note: row.note,
+          stato_consegna: row.stato_consegna || 'ordinabili',
+          test_ride: row.test_ride === true || row.test_ride === 'true',
           rating_medio: 0, // Verrà sovrascritto da google_places_cache_legacy se presente
           numero_recensioni: 0 // Verrà sovrascritto da google_places_cache_legacy se presente
         }
@@ -271,11 +295,6 @@ export default defineEventHandler(async (event) => {
     const googlePlacesConcessionarioIds = concessionariConRating.map(c => c.concessionari.id).filter(Boolean)
     let googlePlacesCache = new Map()
     
-    // Log: mostra gli ID cercati
-    if (googlePlacesConcessionarioIds.length > 0) {
-      console.log(`🔍 Query cache Google Places legacy per ${googlePlacesConcessionarioIds.length} concessionari`)
-      console.log(`   IDs cercati (primi 5):`, googlePlacesConcessionarioIds.slice(0, 5).map(id => ({ id, normalizzato: normalizeId(id) })))
-    }
     
     if (googlePlacesConcessionarioIds.length > 0) {
       const { data: legacyCache, error: legacyCacheError } = await supabaseServiceRole
@@ -291,23 +310,12 @@ export default defineEventHandler(async (event) => {
           code: legacyCacheError.code
         })
       } else if (legacyCache && legacyCache.length > 0) {
-        console.log(`📊 Query legacy completata: ${legacyCache.length} record trovati su ${googlePlacesConcessionarioIds.length} cercati`)
         legacyCache.forEach(cache => {
           if (cache.foto_urls && typeof cache.foto_urls === 'string') {
-            try {
-              cache.foto_urls = JSON.parse(cache.foto_urls)
-            } catch (e) {
-              console.warn(`⚠️ Errore parsing foto_urls legacy per ${cache.concessionario_id}:`, e)
-              cache.foto_urls = []
-            }
+            try { cache.foto_urls = JSON.parse(cache.foto_urls) } catch (e) { cache.foto_urls = [] }
           }
           if (cache.orari_apertura && typeof cache.orari_apertura === 'string') {
-            try {
-              cache.orari_apertura = JSON.parse(cache.orari_apertura)
-            } catch (e) {
-              console.warn(`⚠️ Errore parsing orari_apertura legacy per ${cache.concessionario_id}:`, e)
-              cache.orari_apertura = null
-            }
+            try { cache.orari_apertura = JSON.parse(cache.orari_apertura) } catch (e) { cache.orari_apertura = null }
           }
           cache.ultime_5_recensioni = Array.isArray(cache.ultime_5_recensioni)
             ? cache.ultime_5_recensioni
@@ -321,31 +329,30 @@ export default defineEventHandler(async (event) => {
             googlePlacesCache.set(String(cacheId), cache)
           }
         })
-      } else {
-        console.log(`ℹ️ Nessun dato Google Places legacy per ${googlePlacesConcessionarioIds.length} concessionari`)
-        console.log(`🔍 IDs cercati:`, googlePlacesConcessionarioIds)
       }
     }
     
     const marcheResponse = await supabase
       .from('marche')
-      .select('id, nome, logo_url')
+      .select('*')
     if (marcheResponse.error) {
       console.error('❌ Errore nel recupero marchi:', marcheResponse.error)
     }
     const marcheData = Array.isArray(marcheResponse.data) ? marcheResponse.data : []
     const marcheMap = new Map<string, any>()
     marcheData.forEach(row => {
-      const key = normalizeText(row?.nome)
-      if (key) {
-        marcheMap.set(key, row)
-      }
+      const key = normalizeText(row?.marca || row?.nome)
+      if (key) marcheMap.set(key, row)
     })
-    
+    const motoMarcaRow = normalizeText(motoTrovata.marca) ? marcheMap.get(normalizeText(motoTrovata.marca)) : null
+    const motoMarcaLogo = motoMarcaRow?.logo_marca || motoMarcaRow?.logo_url || null
+
     // Trasforma i dati per il frontend con mappatura completa dei campi tecnici
     const motoData = {
       id: motoTrovata.id,
       marca: motoTrovata.marca,
+      logo_marca: motoMarcaLogo,
+      logoMarca: motoMarcaLogo,
       modello: motoTrovata.modello,
       allestimento: motoTrovata.allestimento,
       categoria: motoTrovata.categoria,
@@ -393,9 +400,9 @@ export default defineEventHandler(async (event) => {
       anno_fine_produzione: motoTrovata.anno_fine_produzione,
       garanzia: motoTrovata.garanzia,
       optional: motoTrovata.optional,
-      immagineCopertina: motoTrovata.immagine_copertina,
+      immagineCopertina: normalizeImageUrl(motoTrovata.immagine_copertina),
       // Assicurati che immaginiGallery sia sempre un array valido
-      immaginiGallery: (() => {
+      immaginiGallery: normalizeImageUrls((() => {
         const gallery = motoTrovata.immagini_gallery
         if (!gallery) return []
         if (Array.isArray(gallery)) return gallery
@@ -409,7 +416,7 @@ export default defineEventHandler(async (event) => {
           }
         }
         return []
-      })(),
+      })()),
       isDisponibile: motoTrovata.is_disponibile,
       isPromozione: motoTrovata.is_promozione,
       link: motoTrovata.link,
@@ -429,8 +436,6 @@ export default defineEventHandler(async (event) => {
         const concessionarioId = c.concessionari.id
         const normalizedId = normalizeId(concessionarioId)
         
-        // Log rimosso per ridurre rumore nel terminale
-        
         // Cerca prima con ID normalizzato (chiave principale)
         let googleData = googlePlacesCache.get(normalizedId)
         
@@ -448,35 +453,6 @@ export default defineEventHandler(async (event) => {
               break
             }
           }
-        }
-        
-        // DEBUG: Log dettagliato per verificare se i dati vengono trovati
-        // Log per tutti i concessionari (non solo VELMOTOR) per diagnosticare meglio
-        const shouldLog = c.concessionari.nome && (
-          c.concessionari.nome.includes('VELMOTOR') || 
-          c.concessionari.ragione_sociale?.includes('VELMOTOR') ||
-          c.concessionari.nome.includes('ZIPPILLI')
-        )
-        
-        if (shouldLog) {
-          console.log(`🔍 DEBUG ${c.concessionari.nome} - Ricerca dati cache:`, {
-            concessionarioId: concessionarioId,
-            normalizedId: normalizedId,
-            cacheSize: googlePlacesCache.size,
-            found: !!googleData,
-            googleData: googleData ? {
-              nome_concessionario: googleData.nome_concessionario || 'NULL',
-              rating_medio: googleData.rating_medio !== null && googleData.rating_medio !== undefined ? googleData.rating_medio : 'NULL',
-              numero_recensioni: googleData.numero_recensioni !== null && googleData.numero_recensioni !== undefined ? googleData.numero_recensioni : 'NULL',
-              telefono: googleData.telefono || 'NULL',
-              indirizzo_completo: googleData.indirizzo_completo || 'NULL',
-              coordinate_lat: googleData.coordinate_lat || 'NULL',
-              coordinate_lng: googleData.coordinate_lng || 'NULL'
-            } : 'NON TROVATO',
-            cacheKeys: Array.from(googlePlacesCache.keys()).slice(0, 5),
-            // Verifica se l'ID normalizzato corrisponde a qualche chiave nella Map
-            matchingKeys: Array.from(googlePlacesCache.keys()).filter(key => normalizeId(key) === normalizedId)
-          })
         }
         
         // Usa i dati se disponibili, anche se lo stato non è 'active' (potrebbero essere dati parziali)
@@ -500,11 +476,10 @@ export default defineEventHandler(async (event) => {
           : []
         const marchiLoghi = marchiList
           .map((marca: string) => {
-            const normalizedMarca = normalizeText(marca)
-            const matched = normalizedMarca ? marcheMap.get(normalizedMarca) : null
+            const matched = marcheMap.get(normalizeText(marca))
             return {
               name: marca,
-              logo_url: matched?.logo_url || null
+              logo_url: matched?.logo_marca || matched?.logo_url || null
             }
           })
           .filter((marca: any) => marca.name)
@@ -526,35 +501,27 @@ export default defineEventHandler(async (event) => {
         }
         const hasGoogleData = !!googleData
         
-        // Log rimosso per ridurre rumore nel terminale - nessuna chiamata API, solo lettura cache
-        
-        // DEBUG: Log finale per concessionari specifici
-        if (shouldLog) {
-          console.log(`✅ DEBUG ${c.concessionari.nome} - Dati finali inviati al frontend:`, {
-            nome_finale: googleData?.nome_concessionario || c.concessionari.ragione_sociale || c.concessionari.nome,
-            nome_concessionario: googleData?.nome_concessionario || 'NULL',
-            ragione_sociale: c.concessionari.ragione_sociale || 'NULL',
-            nome_originale: c.concessionari.nome || 'NULL',
-            rating_medio: googleData?.rating_medio ?? null,
-            numero_recensioni: googleData?.numero_recensioni ?? 0,
-            telefono: googleData?.telefono ?? null,
-            indirizzo_completo: googleData?.indirizzo_completo ?? null,
-            coordinate_lat: googleData?.coordinate_lat ?? null,
-            coordinate_lng: googleData?.coordinate_lng ?? null,
-            hasGoogleData: !!googleData
-          })
-        }
-        
         return {
           id: c.concessionari.id,
           _id: c.concessionari.id, // Per compatibilità con il frontend
           nome: googleData?.nome_concessionario || c.concessionari.ragione_sociale || c.concessionari.nome, // Priorità: nome da Google Places, poi ragione_sociale, poi nome
           nome_concessionario: googleData?.nome_concessionario || null, // Nome da Google Places cache
           ragione_sociale: c.concessionari.ragione_sociale || null,
+          tipo_concessionario: c.concessionari.tipo_concessionario || null, // ufficiale | multimarca | autorizzato | usato
+          marche_ufficiali: c.concessionari.marche_ufficiali || [], // JSONB: marchi per cui è ufficiale
+          marche_ufficiali_loghi: (() => {
+            const marcheList = Array.isArray(c.concessionari.marche_ufficiali) ? c.concessionari.marche_ufficiali : []
+            return marcheList
+              .map((marca: string) => {
+                const matched = marcheMap.get(normalizeText(marca))
+                return { marca, logo_url: matched?.logo_marca || matched?.logo_url || null }
+              })
+              .filter((m: any) => m.marca)
+          })(),
           // IMPORTANTE: Indirizzo da Google Places cache ha SEMPRE priorità se disponibile
-          // Usa i dati dalla cache Google Places se presenti, altrimenti fallback a Supabase
-          citta: googleData?.citta ?? c.concessionari.citta,
-          provincia: googleData?.provincia ?? c.concessionari.provincia,
+          // Usa solo i dati da tabella concessionari
+          citta: c.concessionari.citta,
+          provincia: c.concessionari.provincia,
           via: googleData?.indirizzo_completo ? googleData.indirizzo_completo.split(',')[0] : (c.concessionari.via || null),
           cap: googleData?.cap ?? c.concessionari.cap,
           // TUTTI gli altri dati da Google Places (usa i dati se disponibili, anche se stato non è 'active')
@@ -573,6 +540,8 @@ export default defineEventHandler(async (event) => {
           indirizzo_completo: googleData?.indirizzo_completo ?? null, // Indirizzo completo da Google Places (esattamente come nella cache)
           coordinate_lat: googleData?.coordinate_lat ?? null, // Coordinate latitudine
           coordinate_lng: googleData?.coordinate_lng ?? null, // Coordinate longitudine
+          stato_consegna: c.stato_consegna || 'ordinabili', // in_pronta_consegna | in_arrivo | ordinabili
+          test_ride: c.test_ride === true || c.test_ride === 'true',
           hero_images: heroImages,
           testimonials: normalizedTestimonials,
           marchi_loghi: marchiLoghi,
@@ -587,26 +556,22 @@ export default defineEventHandler(async (event) => {
           promozioni: c.promozioni, // JSONB con le promozioni
           foto_principale: c.foto_principale,
           note: c.note,
-          immagineUrl: c.foto_principale || null
+          immagineUrl: normalizeImageUrl(c.foto_principale || null)
         }
       })
     }
 
     // Salva in cache (senza cittaSelezionata specifica)
-    motoDetailCache.set(motoId, { data: { ...motoData, cittaSelezionata: null }, builtAt: Date.now() })
-    
     return motoData
     
-  } catch (error) {
+  } catch (error: any) {
+    // Rilancia gli errori H3 (404, 403, ecc.) senza trasformarli
+    if (error?.statusCode) throw error
     console.error('Errore API moto by slug:', error)
-    // Se è già un errore H3 con statusCode, propagalo
-    if ((error as any)?.statusCode) {
-      throw error
-    }
     throw createError({
       statusCode: 500,
-      statusMessage: 'Errore del server durante il recupero della moto.',
-      data: (error as any)?.message
+      statusMessage: 'Errore interno nel recupero della moto',
+      data: error?.message || 'Errore di rete'
     })
   }
 })

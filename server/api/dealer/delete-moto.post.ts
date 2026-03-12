@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { getSupabaseServiceClient } from '~/server/utils/supabase'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -13,18 +13,7 @@ export default defineEventHandler(async (event) => {
     }
 
     // Usa la service role key per bypassare RLS
-    const config = useRuntimeConfig()
-    const supabaseUrl = config.public.supabaseUrl
-    const supabaseServiceKey = config.supabaseServiceRoleKey
-
-    if (!supabaseUrl || !supabaseServiceKey) {
-      throw createError({
-        statusCode: 500,
-        statusMessage: 'Configurazione Supabase mancante'
-      })
-    }
-
-    const supabase = createClient(supabaseUrl, supabaseServiceKey)
+    const supabase = getSupabaseServiceClient()
 
     // Prima verifica che il concessionario esista e sia attivo
     const { data: concessionario, error: dealerError } = await supabase

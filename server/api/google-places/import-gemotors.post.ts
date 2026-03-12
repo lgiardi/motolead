@@ -1,16 +1,9 @@
-import { createClient } from '@supabase/supabase-js'
 import { readBody } from 'h3'
+import { getSupabaseServiceClient } from '~/server/utils/supabase'
 
-const supabaseUrl = process.env.SUPABASE_URL || 'https://xffcrstnyfjthlaurlyx.supabase.co'
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || ''
 const googleApiKey = process.env.GOOGLE_PLACES_API_KEY || ''
 
-const supabase = createClient(supabaseUrl, supabaseKey, {
-  auth: {
-    persistSession: false,
-    autoRefreshToken: false
-  }
-})
+const supabase = getSupabaseServiceClient()
 
 export default defineEventHandler(async (event) => {
   try {

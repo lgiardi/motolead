@@ -1,5 +1,5 @@
-import { createClient } from '@supabase/supabase-js'
 import { createError, defineEventHandler, getRouterParam } from 'h3'
+import { getSupabaseClient, getSupabaseServiceClient } from '~/server/utils/supabase'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -12,20 +12,10 @@ export default defineEventHandler(async (event) => {
       })
     }
 
-    const supabaseUrl = 'https://xffcrstnyfjthlaurlyx.supabase.co'
-    const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTgwNjA4OTgsImV4cCI6MjA3MzYzNjg5OH0.ksZs9k0fYCUZ0nKvF-s8LNL3SQQbppifIbtTVxpyQUE'
-    const supabaseServiceKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1ODA2MDg5OCwiZXhwIjoyMDczNjM2ODk4fQ.Kij1kL_Ja1i0zEAguZ0gooRv-YCic-THL-DDfLVubBY'
-
-    if (!supabaseUrl || !supabaseAnonKey) {
-      throw createError({
-        statusCode: 500,
-        statusMessage: 'Configurazione Supabase mancante'
-      })
-    }
 
     // Usa service role per bypassare RLS quando serve leggere concessionari
-    const supabase = createClient(supabaseUrl, supabaseAnonKey)
-    const supabaseService = createClient(supabaseUrl, supabaseServiceKey)
+    const supabase = getSupabaseClient()
+    const supabaseService = getSupabaseServiceClient()
 
     console.log('🔍 Recupero dettaglio moto usata:', motoId)
 

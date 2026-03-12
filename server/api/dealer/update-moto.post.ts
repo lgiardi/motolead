@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { getSupabaseServiceClient } from '~/server/utils/supabase'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -13,18 +13,7 @@ export default defineEventHandler(async (event) => {
     }
 
     // Usa la service role key per bypassare RLS
-    const config = useRuntimeConfig()
-    const supabaseUrl = config.public.supabaseUrl
-    const supabaseServiceKey = config.supabaseServiceRoleKey
-
-    if (!supabaseUrl || !supabaseServiceKey) {
-      throw createError({
-        statusCode: 500,
-        statusMessage: 'Configurazione Supabase mancante'
-      })
-    }
-
-    const supabase = createClient(supabaseUrl, supabaseServiceKey)
+    const supabase = getSupabaseServiceClient()
 
     // Prima verifica che il concessionario esista e sia attivo
     const { data: concessionario, error: dealerError } = await supabase
@@ -116,6 +105,7 @@ export default defineEventHandler(async (event) => {
 
     // Aggiorna il record e imposta selezionata_manualmente = true
     // (se il concessionario modifica una moto, significa che la sta gestendo manualmente)
+    const testRide = motoData.test_ride === true || motoData.test_ride === 'true'
     const updateData = {
       ...motoData,
       colore: colori.length > 0 ? colori[0] : null, // Mantenuto per compatibilità
@@ -123,6 +113,7 @@ export default defineEventHandler(async (event) => {
       stato_consegna: statoConsegna,
       data_arrivo: dataArrivo,
       km_zero: motoData.km_zero || false,
+      test_ride: testRide,
       promozioni: promozioni && typeof promozioni === 'object' ? promozioni : null,
       offerte_finanziamento: offerteFinanziamento && typeof offerteFinanziamento === 'object' ? offerteFinanziamento : null,
       foto_gallery: fotoGallery,

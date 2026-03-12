@@ -146,6 +146,19 @@
                 <p class="text-xs text-gray-500 mt-1 ml-6">Marca se la moto è km zero</p>
               </div>
 
+              <!-- Test ride -->
+              <div>
+                <label class="flex items-center">
+                  <input 
+                    v-model="formData.testRide" 
+                    type="checkbox"
+                    class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
+                  />
+                  <span class="ml-2 text-sm font-medium text-gray-700">Offri test ride per questa moto</span>
+                </label>
+                <p class="text-xs text-gray-500 mt-1 ml-6">Indica se offri la possibilità di provare la moto</p>
+              </div>
+
               <!-- Prezzo Concessionario -->
               <div>
                 <label class="block text-sm font-medium text-gray-700 mb-2">Prezzo di Vendita *</label>
@@ -311,6 +324,7 @@ const formData = ref({
   statoConsegna: 'ordinabili', // 'in_pronta_consegna', 'in_arrivo', 'ordinabili'
   dataArrivo: null, // Data per stato "in_arrivo"
   kmZero: false, // Campo km zero
+  testRide: false, // Offri test ride (default false, carica valore dal DB)
   promozioni: {
     bollaInclusa: false,
     messaSuStrada: false,
@@ -426,6 +440,7 @@ const loadMotoData = async () => {
       statoConsegna: motoConcessionario.stato_consegna || 'ordinabili',
       dataArrivo: motoConcessionario.data_arrivo || null,
       kmZero: motoConcessionario.km_zero || false,
+      testRide: motoConcessionario.test_ride === true || motoConcessionario.test_ride === 'true',
       promozioni: promozioni,
       fotoPrincipale: motoConcessionario.foto_principale || '',
       fotoGallery: parseJsonOrArray(motoConcessionario.foto_gallery) || [''],
@@ -487,6 +502,7 @@ const submitForm = async () => {
       stato_consegna: formData.value.statoConsegna,
       data_arrivo: formData.value.statoConsegna === 'in_arrivo' ? formData.value.dataArrivo : null,
       km_zero: formData.value.kmZero || false,
+      test_ride: formData.value.testRide !== false,
       promozioni: formData.value.promozioni, // Oggetto direttamente
       foto_principale: formData.value.fotoPrincipale || null,
       foto_gallery: formData.value.fotoGallery.filter(url => url.trim()), // Array direttamente

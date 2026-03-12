@@ -1,10 +1,7 @@
-import { createClient } from '@supabase/supabase-js'
 import { normalizeSlug, getConcessionarioIdFromSlugOrId } from '../../utils/concessionarioSlug'
+import { getSupabaseClient, getSupabaseServiceClient } from '~/server/utils/supabase'
 
-const supabaseUrl = process.env.SUPABASE_URL || 'https://xffcrstnyfjthlaurlyx.supabase.co'
-const supabaseKey = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTgwNjA4OTgsImV4cCI6MjA3MzYzNjg5OH0.ksZs9k0fYCUZ0nKvF-s8LNL3SQQbppifIbtTVxpyQUE'
-
-const supabase = createClient(supabaseUrl, supabaseKey)
+const supabase = getSupabaseClient()
 
 function safeJsonParse(value: any, fallback: any = null) {
   if (value === null || value === undefined) return fallback
@@ -24,14 +21,7 @@ function normalizeText(value: any): string {
 }
 
 // Client separato con SERVICE_ROLE_KEY per leggere la cache Google Places
-const supabaseServiceRole = process.env.SUPABASE_SERVICE_ROLE_KEY 
-  ? createClient(supabaseUrl, process.env.SUPABASE_SERVICE_ROLE_KEY, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false
-      }
-    })
-  : supabase // Fallback a ANON_KEY se SERVICE_ROLE_KEY non disponibile
+const supabaseServiceRole = getSupabaseServiceClient()
 
 export default defineEventHandler(async (event) => {
   try {
@@ -123,33 +113,22 @@ export default defineEventHandler(async (event) => {
       coordinateLng = googleCache.coordinate_lng || null
     }
 
-    // Recupera loghi marchi
     const { data: marcheData, error: marcheError } = await supabase
       .from('marche')
       .select('marca, logo_marca')
-
-    if (marcheError) {
-      console.warn('⚠️ Errore recupero marchi:', marcheError.message)
-    }
-
+    if (marcheError) console.warn('⚠️ Errore recupero marchi:', marcheError.message)
     const marcheMap = new Map<string, any>()
     ;(marcheData || []).forEach((row: any) => {
       const key = normalizeText(row?.marca)
-      if (key) {
-        marcheMap.set(key, row)
-      }
+      if (key) marcheMap.set(key, row)
     })
-
     const marchiTrattati = Array.isArray(concessionario.marchi_trattati)
       ? concessionario.marchi_trattati
       : []
     const marchiLoghi = marchiTrattati
       .map((marca: string) => {
         const matched = marcheMap.get(normalizeText(marca))
-        return {
-          name: marca,
-          logo_url: matched?.logo_marca || null
-        }
+        return { name: marca, logo_url: matched?.logo_marca || null }
       })
       .filter((item: any) => item.name)
 

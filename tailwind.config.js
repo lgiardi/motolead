@@ -16,7 +16,17 @@ export default {
     // Riduci la dimensione del CSS generato
     safelist: [],
     theme: {
-      extend: {}
+      extend: {
+        colors: {
+          prontoVerde: '#8abf44',
+          prontoNero: '#111827',
+          prontoBg: '#f8fafc'
+        },
+        fontFamily: {
+          sans: ['Inter', 'sans-serif'],
+          app: ['Plus Jakarta Sans', 'sans-serif']
+        }
+      }
     },
     plugins: [],
     // Ottimizzazioni per build più veloce

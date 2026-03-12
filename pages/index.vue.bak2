@@ -1,0 +1,763 @@
+<template>
+  <div class="min-h-screen w-full bg-white font-sans text-black flex flex-col">
+    <!-- Header Menu -->
+    <IndexHeader />
+    
+    
+    <!-- Main Content -->
+    <div class="w-full px-5 py-4 flex-grow">
+      <div class="w-full">
+        
+        <!-- Filtri -->
+        <IndexFilters 
+          ref="filtersSection"
+          :filters="filters" 
+          :stats="stats" 
+          :loading-stats="loadingStats"
+          @update:filters="onUpdateFilters"
+          @reset="resetFilters"
+        />
+
+        <!-- Loading State with Skeleton -->
+        <div v-if="loading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div v-for="i in 12" :key="i" class="rounded-2xl shadow-md overflow-hidden bg-white animate-pulse">
+            <div class="aspect-square bg-gray-200"></div>
+            <div class="p-6">
+              <div class="h-6 bg-gray-200 rounded mb-2"></div>
+              <div class="h-4 bg-gray-200 rounded mb-4 w-2/3"></div>
+              <div class="h-8 bg-gray-200 rounded mb-4"></div>
+              <div class="grid grid-cols-2 gap-3 mb-4">
+                <div class="h-16 bg-gray-200 rounded"></div>
+                <div class="h-16 bg-gray-200 rounded"></div>
+              </div>
+              <div class="h-10 bg-gray-200 rounded"></div>
+            </div>
+          </div>
+        </div>
+          
+        <!-- Results -->
+        <div v-else>
+          <!-- Results Header -->
+          <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-gray-900">
+              <span v-if="cittaSelezionata">
+                Trovate {{ totalMotos || filteredMotos.length }} moto a {{ cittaSelezionata }}
+              </span>
+              <span v-else>
+                Trovate {{ totalMotos || filteredMotos.length }} moto
+              </span>
+            </h2>
+            <div class="flex items-center space-x-4">
+              <select v-model="sortBy" class="border rounded-lg px-3 py-2">
+                <option value="marca">Ordina per Marca</option>
+                <option value="prezzo">Ordina per Prezzo</option>
+                <option value="cilindrata">Ordina per Cilindrata</option>
+              </select>
+            </div>
+          </div>
+            
+          <!-- Moto Grid -->
+          <div v-if="filteredMotos.length > 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <IndexCard
+              v-for="moto in paginatedMotos"
+              :key="moto._id"
+              :moto="moto"
+              :citta-selezionata="cittaSelezionata"
+              :get-card-image="getCardImage"
+              :get-moto-images="getMotoImages"
+              :get-concessionari-in-citta="getConcessionariInCitta"
+              @open="goToMoto"
+              @prev-image="prevCardImage"
+              @next-image="nextCardImage"
+            />
+          </div>
+
+          <!-- No Results -->
+          <div v-else-if="!loading" class="text-center py-12">
+            <div class="text-6xl mb-4">🔍</div>
+            <h3 class="text-xl font-semibold text-gray-900 mb-2">Nessuna moto trovata</h3>
+            <p class="text-gray-600 mb-4">Prova a modificare i filtri di ricerca</p>
+            <button 
+              @click="resetFilters"
+              class="bg-[#90c149] text-white px-6 py-2 rounded-lg hover:bg-[#7aa83f] transition-colors"
+            >
+              Reset Filtri
+            </button>
+          </div>
+            
+          <!-- Paginazione Intelligente -->
+          <IndexPagination
+            :current-page="currentPage"
+            :total-pages="totalPages"
+            :visible-pages="visiblePages"
+            @go-to-page="goToPage"
+          />
+        </div>
+    </div>
+    </div>
+    
+    <!-- Footer -->
+    <IndexFooter />
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
+import IndexHeader from "@/components/IndexHeader.vue"
+import IndexFilters from "@/components/IndexFilters.vue"
+import IndexCard from "@/components/IndexCard.vue"
+import IndexPagination from "@/components/IndexPagination.vue"
+import IndexFooter from "@/components/IndexFooter.vue"
+
+// Meta
+definePageMeta({
+  layout: false
+})
+
+
+// Data
+const route = useRoute()
+const motos = ref([])
+const loading = ref(true)
+const currentPage = ref(1)
+const itemsPerPage = 12
+const sortBy = ref('marca')
+const filtersSection = ref(null)
+const totalMotos = ref(0) // Totale moto dal server
+
+// Card gallery state (per-moto)
+const cardImageIndexById = ref({})
+
+const getMotoKey = (moto) => {
+  return String(moto?._id || moto?.id || '')
+}
+
+const getMotoImages = (moto) => {
+  const imgs = []
+  if (moto?.immagineUrl) imgs.push(moto.immagineUrl)
+  if (Array.isArray(moto?.immaginiGallery)) imgs.push(...moto.immaginiGallery)
+  // Unique + valid
+  return Array.from(new Set(imgs.filter(Boolean)))
+}
+
+const getCardImage = (moto) => {
+  const key = getMotoKey(moto)
+  const imgs = getMotoImages(moto)
+  if (!imgs.length) return ''
+  const idx = cardImageIndexById.value[key] ?? 0
+  const safeIdx = Math.max(0, Math.min(idx, imgs.length - 1))
+  if (safeIdx !== idx) cardImageIndexById.value[key] = safeIdx
+  return imgs[safeIdx]
+}
+
+const prevCardImage = (moto) => {
+  const key = getMotoKey(moto)
+  const imgs = getMotoImages(moto)
+  if (imgs.length <= 1) return
+  const idx = cardImageIndexById.value[key] ?? 0
+  cardImageIndexById.value[key] = (idx - 1 + imgs.length) % imgs.length
+}
+
+const nextCardImage = (moto) => {
+  const key = getMotoKey(moto)
+  const imgs = getMotoImages(moto)
+  if (imgs.length <= 1) return
+  const idx = cardImageIndexById.value[key] ?? 0
+  cardImageIndexById.value[key] = (idx + 1) % imgs.length
+}
+
+
+// Filters
+const filters = ref({
+  categoria: '',
+  cilindrata: '',
+  marca: '',
+  modello: '',
+  allestimento: '',
+  citta: ''
+})
+
+const onUpdateFilters = (newFilters) => {
+  const allowedFilters = ['categoria', 'cilindrata', 'marca', 'modello', 'allestimento', 'citta']
+  const sanitized = {}
+  for (const key of allowedFilters) {
+    if (newFilters?.[key] === undefined || newFilters?.[key] === null) continue
+    const value = typeof newFilters[key] === 'string' ? newFilters[key].trim() : newFilters[key]
+    sanitized[key] = value
+  }
+  const next = { ...filters.value, ...sanitized }
+  if (JSON.stringify(next) === JSON.stringify(filters.value)) return
+  filters.value = next
+}
+
+// Evita side-effects (watch filtri) durante il ripristino stato quando si rientra dal modal
+const isRestoringFromModal = ref(false)
+
+// Carica i filtri salvati all'avvio (quando si torna dal modal)
+onMounted(async () => {
+  isRestoringFromModal.value = true
+
+  // Ripristina anche la pagina della lista (fondamentale quando sei in fondo/paginazione)
+  const savedListPageRaw = typeof window !== 'undefined' ? sessionStorage.getItem('selectedListPage') : null
+  const savedListPage = savedListPageRaw ? parseInt(savedListPageRaw, 10) : NaN
+  if (Number.isFinite(savedListPage) && savedListPage > 0) {
+    const prevPage = currentPage.value
+    currentPage.value = savedListPage
+  }
+
+  // Prima prova a caricare tutti i filtri dal sessionStorage
+  const savedFilters = sessionStorage.getItem('filters')
+  if (savedFilters) {
+    try {
+      const parsed = JSON.parse(savedFilters)
+      // Pulisci i filtri caricati: mantieni solo i campi previsti
+      const allowedFilters = ['categoria', 'cilindrata', 'marca', 'modello', 'allestimento', 'citta']
+      const cleanParsed = {}
+      for (const key of allowedFilters) {
+        if (parsed[key] !== undefined && parsed[key] !== null) {
+          const trimmed = String(parsed[key]).trim()
+          if (trimmed !== '') {
+            cleanParsed[key] = trimmed
+          }
+        }
+      }
+      // Ripristina solo i filtri validi
+      filters.value = { ...filters.value, ...cleanParsed }
+      // Sovrascrivi i filtri salvati per rimuovere chiavi sporche
+      sessionStorage.setItem('filters', JSON.stringify(cleanParsed))
+    } catch (e) {
+      console.error('❌ Errore nel parsing dei filtri salvati:', e)
+    }
+  }
+  
+  // Fallback: carica solo la città dal localStorage (per compatibilità)
+  const savedCitta = localStorage.getItem('selectedCitta')
+  if (savedCitta && !filters.value.citta) {
+    filters.value.citta = savedCitta
+  }
+  const legacyProvincia = localStorage.getItem('selectedProvincia')
+  if (legacyProvincia && !filters.value.citta) {
+    filters.value.citta = legacyProvincia
+  }
+  
+  await loadMotos()
+  await loadStats(true) // Carica subito all'avvio
+  
+  // Ripristina la posizione di scroll DOPO che i dati sono caricati
+  await nextTick()
+  
+  const savedMotoId = sessionStorage.getItem('selectedMotoId')
+  const savedScrollPosition = sessionStorage.getItem('scrollPosition')
+  
+  if (savedMotoId || savedScrollPosition) {
+    // Prova prima a scrollare alla card della moto selezionata (più preciso)
+    if (savedMotoId) {
+      const motoElement = document.querySelector(`[data-moto-id="${savedMotoId}"]`)
+      const savedRectTopStr = sessionStorage.getItem('selectedMotoRectTop')
+      const savedRectTop = savedRectTopStr != null ? Number(savedRectTopStr) : NaN
+      if (motoElement && Number.isFinite(savedRectTop)) {
+        let adjustAttempts = 0
+
+        // Scrolla alla card della moto con un offset per centrarla meglio
+        const elementTop = motoElement.getBoundingClientRect().top + window.scrollY
+        // Offset = rectTop salvato al click (così torni allo stesso pixel rispetto alla card)
+        const offset = savedRectTop
+        const targetTop = elementTop - offset
+        window.scrollTo({ top: targetTop, behavior: 'auto' })
+        requestAnimationFrame(() => {
+          if (typeof document !== 'undefined') {
+            const docH = document.documentElement?.scrollHeight || null
+            const innerH = window.innerHeight || null
+            const maxScroll = (docH != null && innerH != null) ? Math.max(0, docH - innerH) : null
+            const distToBottom = (maxScroll != null) ? (maxScroll - window.scrollY) : null
+          }
+          
+          // Se c'è un piccolo layout shift, correggi senza timeout (massimo 3 frame)
+          const rectTopAfter = motoElement.getBoundingClientRect().top
+          const delta = rectTopAfter - offset
+          if (Math.abs(delta) > 1 && adjustAttempts < 3) {
+            adjustAttempts += 1
+            window.scrollTo({ top: window.scrollY + delta, behavior: 'auto' })
+          }
+        })
+        sessionStorage.removeItem('scrollPosition')
+        sessionStorage.removeItem('selectedMotoId')
+        sessionStorage.removeItem('selectedMotoRectTop')
+        sessionStorage.removeItem('selectedListPage')
+        isRestoringFromModal.value = false
+        return
+      }
+    }
+    
+    // Fallback: usa la posizione di scroll salvata
+    if (savedScrollPosition) {
+      const scrollY = parseInt(savedScrollPosition, 10)
+      // Usa requestAnimationFrame per assicurarsi che il DOM sia completamente renderizzato
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: scrollY, behavior: 'auto' })
+        sessionStorage.removeItem('scrollPosition')
+        sessionStorage.removeItem('selectedMotoId')
+        sessionStorage.removeItem('selectedMotoRectTop')
+        sessionStorage.removeItem('selectedListPage')
+      })
+    }
+  }
+
+  isRestoringFromModal.value = false
+})
+
+// Stats for filters
+const stats = ref({
+  categorie: [],
+  cilindrate: [],
+  marche: [],
+  modelli: [],
+  allestimenti: [],
+  citta: []
+})
+
+// Stato loading per le statistiche
+const loadingStats = ref(false)
+
+
+// Computed
+const cittaSelezionata = computed(() => {
+  return filters.value.citta
+})
+
+// Sincronizza la città selezionata in localStorage
+watch(() => filters.value.citta, (val) => {
+  const trimmed = (val || '').toString().trim()
+  if (trimmed) {
+    localStorage.setItem('selectedCitta', trimmed)
+  } else {
+    localStorage.removeItem('selectedCitta')
+  }
+})
+
+const filteredMotos = computed(() => {
+  // Quando usiamo paginazione server, i filtri sono già applicati in API
+  if (serverTotalPages.value > 0) {
+    const sorted = [...motos.value]
+    sorted.sort((a, b) => {
+      switch (sortBy.value) {
+        case 'prezzo':
+          return (a.prezzo || 0) - (b.prezzo || 0)
+        case 'cilindrata':
+          return (a.cilindrata || 0) - (b.cilindrata || 0)
+        default:
+          return a.marca.localeCompare(b.marca)
+      }
+    })
+    return sorted
+  }
+
+  // Fallback client-side filtering (solo se non usiamo paginazione server)
+  let filtered = [...motos.value]
+  if (filters.value.categoria) {
+    filtered = filtered.filter(moto => moto.categoria === filters.value.categoria)
+  }
+  if (filters.value.cilindrata) {
+    filtered = filtered.filter(moto => {
+      const motoCilindrataNormalizzata = normalizeCilindrata(moto.cilindrata, moto.modello)
+      return motoCilindrataNormalizzata === parseInt(filters.value.cilindrata)
+    })
+  }
+  if (filters.value.marca) {
+    filtered = filtered.filter(moto => moto.marca === filters.value.marca)
+  }
+  if (filters.value.modello) {
+    filtered = filtered.filter(moto => moto.modello === filters.value.modello)
+  }
+  if (filters.value.allestimento) {
+    filtered = filtered.filter(moto => moto.allestimento === filters.value.allestimento)
+  }
+
+  filtered.sort((a, b) => {
+    switch (sortBy.value) {
+      case 'prezzo':
+        return (a.prezzo || 0) - (b.prezzo || 0)
+      case 'cilindrata':
+        return (a.cilindrata || 0) - (b.cilindrata || 0)
+      default:
+        return a.marca.localeCompare(b.marca)
+    }
+  })
+  return filtered
+})
+
+// Usa totalPages dal server se disponibile, altrimenti calcola dal client
+const totalPages = computed(() => {
+  // Se abbiamo un totale dal server, usalo
+  if (serverTotalPages.value > 0) {
+    return serverTotalPages.value
+  }
+  // Altrimenti calcola dal client
+  return Math.ceil(filteredMotos.value.length / itemsPerPage)
+})
+
+const serverTotalPages = ref(0);
+
+// Usa direttamente i dati dal server (già paginati)
+const paginatedMotos = computed(() => {
+  // Se usiamo paginazione lato server, restituisci direttamente le moto caricate
+  // Altrimenti usa la paginazione lato client
+  if (serverTotalPages.value > 0) {
+    return filteredMotos.value
+  }
+  // Fallback: paginazione lato client
+  const start = (currentPage.value - 1) * itemsPerPage
+  const end = start + itemsPerPage
+  return filteredMotos.value.slice(start, end)
+})
+
+const visiblePages = computed(() => {
+  const pages = []
+  const total = totalPages.value || 1
+  const current = currentPage.value || 1
+  
+  if (total <= 7) {
+    for (let i = 1; i <= total; i++) {
+      pages.push(i)
+    }
+  } else {
+    if (current <= 4) {
+      for (let i = 1; i <= 5; i++) {
+        pages.push(i)
+      }
+      pages.push('...')
+      pages.push(total)
+    } else if (current >= total - 3) {
+      pages.push(1)
+      pages.push('...')
+      for (let i = total - 4; i <= total; i++) {
+        pages.push(i)
+      }
+    } else {
+      pages.push(1)
+      pages.push('...')
+      for (let i = current - 1; i <= current + 1; i++) {
+        pages.push(i)
+      }
+      pages.push('...')
+      pages.push(total)
+    }
+  }
+  
+  return pages
+})
+
+// Methods
+const goToMoto = async (moto) => {
+  const motoId = String(moto?._id || moto?.id || '')
+  const scrollYNow = (typeof window !== 'undefined') ? window.scrollY : null
+  let cardRectTop = null
+  if (typeof document !== 'undefined' && motoId) {
+    const el = document.querySelector(`[data-moto-id="${motoId}"]`)
+    cardRectTop = el ? el.getBoundingClientRect().top : null
+  }
+  // Crea URL basato su categoria e marca-modello
+  const categoria = moto.categoria?.toLowerCase().replace(/\s+/g, '-') || 'moto'
+  const marca = moto.marca?.toLowerCase().replace(/\s+/g, '-') || ''
+  const modello = moto.modello?.toLowerCase().replace(/\s+/g, '-') || ''
+  const slug = `${marca}-${modello}`
+  
+  // Salva TUTTI i filtri nel sessionStorage prima di aprire il modal
+  // Pulisci i filtri: mantieni solo i campi previsti
+  const allowedFilters = ['categoria', 'cilindrata', 'marca', 'modello', 'allestimento', 'citta']
+  const safeFiltersForStorage = {}
+  for (const key of allowedFilters) {
+    if (filters.value[key] !== undefined && filters.value[key] !== null) {
+      const trimmed = String(filters.value[key]).trim()
+      if (trimmed !== '') {
+        safeFiltersForStorage[key] = trimmed
+      }
+    }
+  }
+  sessionStorage.setItem('filters', JSON.stringify(safeFiltersForStorage))
+
+  // Salva la rotta corrente per un ritorno più rapido dal modal
+  if (typeof window !== 'undefined') {
+    sessionStorage.setItem('lastListRoute', route.fullPath)
+  }
+  
+  // Salva la posizione di scroll PRIMA di navigare al modal
+  if (typeof window !== 'undefined') {
+    sessionStorage.setItem('scrollPosition', window.scrollY.toString())
+    sessionStorage.setItem('selectedMotoId', moto._id || moto.id)
+    sessionStorage.setItem('selectedListPage', String(currentPage.value))
+    if (typeof cardRectTop === 'number' && Number.isFinite(cardRectTop)) {
+      sessionStorage.setItem('selectedMotoRectTop', String(cardRectTop))
+    }
+  }
+  
+  // Salva anche la città selezionata nel localStorage (per compatibilità)
+  if (filters.value.citta) {
+    localStorage.setItem('selectedCitta', filters.value.citta)
+  } else {
+    localStorage.removeItem('selectedCitta')
+  }
+
+  // Naviga alla pagina moto con modal aperto (?modal=true)
+  const targetUrl = `/${categoria}/${slug}?modal=true`
+  if (typeof window !== 'undefined') {
+    const currentUrl = window.location.href
+    const fallbackTimer = setTimeout(() => {
+      if (window.location.href === currentUrl) {
+        window.location.assign(targetUrl)
+      }
+    }, 300)
+    try {
+      await navigateTo(targetUrl)
+    } finally {
+      clearTimeout(fallbackTimer)
+    }
+    return
+  }
+  await navigateTo(targetUrl)
+}
+
+const getConcessionariInCitta = (moto, citta) => {
+  if (!moto.concessionari) return 0
+  return moto.concessionari.filter(concessionario => 
+    (concessionario.citta || '').toLowerCase() === citta.toLowerCase()
+  ).length
+}
+
+  const resetFilters = async () => {
+  filters.value = {
+    categoria: '',
+    cilindrata: '',
+    marca: '',
+    modello: '',
+    allestimento: '',
+    citta: ''
+  }
+  currentPage.value = 1
+  // Quando si resettano i filtri, ricarica moto pagina 1 e statistiche
+  // (è un'azione esplicita dell'utente, quindi carichiamo le moto)
+  await loadMotos()
+  await loadStats(true)
+}
+
+const scrollToFilters = () => {
+  const target = filtersSection.value?.root || filtersSection.value
+  if (target) {
+    target.scrollIntoView({ behavior: 'smooth' })
+  }
+}
+
+
+// Funzione per normalizzare le cilindrate (raggruppa 124 in 125, etc.)
+const normalizeCilindrata = (cilindrata, modello = '') => {
+  if (!cilindrata && !modello) return null
+
+  const bucketize = (cc) => {
+    if (cc <= 80) return 50
+    if (cc <= 170) return 125
+    if (cc <= 300) return 300
+    if (cc <= 500) return 500
+    if (cc <= 650) return 650
+    if (cc <= 800) return 800
+    if (cc <= 1000) return 1000
+    if (cc <= 1300) return 1300
+    return 1400
+  }
+  
+  // Prima controlla se nel modello c'è un numero
+  if (modello) {
+    const modelloStr = modello.toString()
+    const numeroNelModello = modelloStr.match(/\d+/)
+    if (numeroNelModello) {
+      const numero = parseInt(numeroNelModello[0])
+      // Se il numero è una cilindrata valida, usalo
+      if (numero >= 50 && numero <= 2000) {
+        return bucketize(numero)
+      }
+    }
+  }
+  
+  // Se non c'è nel modello, usa la cilindrata numerica
+  const cc = parseInt(cilindrata)
+  if (!cc) return null
+  
+  return bucketize(cc)
+}
+
+// Load motos with pagination (ottimizzato per performance)
+const loadMotos = async () => {
+  try {
+    loading.value = true
+    const requestId = ++motosRequestId
+    
+    // Pulisci i filtri: rimuovi campi non previsti e valori vuoti
+    const cleanFilters = {}
+    const allowedFilters = ['categoria', 'cilindrata', 'marca', 'modello', 'allestimento', 'citta']
+    
+    for (const key of allowedFilters) {
+      const value = filters.value[key]
+      if (value !== null && value !== undefined) {
+        const trimmed = String(value).trim()
+        if (trimmed !== '') {
+          cleanFilters[key] = trimmed
+        }
+      }
+    }
+    
+    const response = await $fetch('/api/motos', { 
+      query: {
+        page: currentPage.value,
+        limit: 24, // Carica solo 24 moto per volta (infinite scroll)
+        ...cleanFilters
+      }
+    })
+    if (requestId !== motosRequestId) return
+    
+    // Gestisci sia il formato nuovo (con data) che quello vecchio (array diretto)
+    // Sostituisci sempre i dati quando cambia pagina (paginazione lato server)
+    if (response && Array.isArray(response)) {
+      // Formato vecchio: array diretto
+      motos.value = response
+    } else if (response && response.data && Array.isArray(response.data)) {
+      // Formato nuovo: oggetto con data
+      motos.value = response.data
+      // Aggiorna totalPages e totalMotos dal response
+      if (response.total !== undefined) {
+        totalMotos.value = response.total
+        serverTotalPages.value = Math.ceil(response.total / 24)
+      }
+    } else {
+      console.error('❌ Formato risposta non valido:', response)
+      console.error('❌ Tipo:', typeof response, 'Keys:', response ? Object.keys(response) : 'null/undefined')
+      motos.value = []
+    }
+  } catch (error) {
+    console.error('❌ Errore caricamento moto:', error)
+    const errorMessage = error?.data?.message || error?.message || error?.statusMessage || 'Errore sconosciuto nel caricamento delle moto'
+    alert('Errore nel caricamento delle moto: ' + errorMessage + '\n\nControlla la console per i dettagli.')
+    motos.value = []
+  } finally {
+    if (motosRequestId > 0) {
+      loading.value = false
+    }
+  }
+}
+
+// Debounce per loadStats per evitare chiamate eccessive
+let statsTimeout = null
+let motosRequestId = 0
+let statsRequestId = 0
+
+// Carica statistiche da API dedicata
+const loadStats = async (immediate = false, isCittaChange = false) => {
+  // Se immediate è true, esegui subito (utile per onMounted)
+  if (immediate) {
+    if (statsTimeout) {
+      clearTimeout(statsTimeout)
+      statsTimeout = null
+    }
+    await loadStatsInternal()
+    return
+  }
+  
+// Debounce ridotto per cambio città (150ms), normale per altri (300ms)
+  const debounceTime = isCittaChange ? 150 : 300
+  
+  // Altrimenti usa debounce
+  if (statsTimeout) {
+    clearTimeout(statsTimeout)
+  }
+  statsTimeout = setTimeout(async () => {
+    await loadStatsInternal()
+    statsTimeout = null
+  }, debounceTime)
+}
+
+const loadStatsInternal = async () => {
+  loadingStats.value = true
+  try {
+    const requestId = ++statsRequestId
+    // Pulisci i filtri: rimuovi campi non previsti e valori vuoti
+    const cleanFilters = {}
+    const allowedFilters = ['categoria', 'cilindrata', 'marca', 'modello', 'allestimento', 'citta']
+    
+    for (const key of allowedFilters) {
+      const value = filters.value[key]
+      if (value !== null && value !== undefined) {
+        const trimmed = String(value).trim()
+        if (trimmed !== '') {
+          cleanFilters[key] = trimmed
+        }
+      }
+    }
+    
+    const res = await $fetch('/api/motos/stats', {
+      query: {
+        ...cleanFilters
+      }
+    })
+    if (requestId !== statsRequestId) return
+    if (res) {
+      stats.value = {
+        categorie: Array.isArray(res.categorie) ? res.categorie : [],
+        cilindrate: Array.isArray(res.cilindrate) ? res.cilindrate : [],
+        marche: Array.isArray(res.marche) ? res.marche : [],
+        modelli: Array.isArray(res.modelli) ? res.modelli : [],
+        allestimenti: Array.isArray(res.allestimenti) ? res.allestimenti : [],
+        citta: Array.isArray(res.citta) ? res.citta : []
+      }
+    }
+  } catch (error) {
+    console.error('❌ Errore caricamento stats:', error)
+  } finally {
+    if (statsRequestId > 0) {
+      loadingStats.value = false
+    }
+  }
+}
+
+const goToPage = async (page) => {
+  if (page >= 1 && page <= totalPages.value) {
+    currentPage.value = page
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    // Ricarica le moto per la nuova pagina
+    await loadMotos()
+  }
+}
+
+// Watch filters to reload motos
+watch(filters, async (newFilters, oldFilters) => {
+  if (isRestoringFromModal.value) {
+    return
+  }
+  const hasRestore = (typeof window !== 'undefined') ? !!sessionStorage.getItem('scrollPosition') : false
+  
+  // Rileva se solo la città è cambiata
+  const onlyCittaChanged = 
+    newFilters.citta !== oldFilters.citta &&
+    newFilters.categoria === oldFilters.categoria &&
+    newFilters.cilindrata === oldFilters.cilindrata &&
+    newFilters.marca === oldFilters.marca &&
+    newFilters.modello === oldFilters.modello &&
+    newFilters.allestimento === oldFilters.allestimento
+  
+  // Quando cambiano i filtri:
+  // - Ricarica SEMPRE le moto della prima pagina (limit 24) - non tutte le pagine
+  // - Aggiorna le statistiche
+  // - Le altre pagine verranno caricate solo quando l'utente cambia pagina esplicitamente
+  currentPage.value = 1
+  
+  // Aggiorna sempre le statistiche
+  if (onlyCittaChanged) {
+    // Priorità alle statistiche quando cambia solo città
+    await loadStats(false, true)
+  } else {
+    // Aggiorna statistiche per altri cambi
+    loadStats()
+  }
+  
+  // Ricarica SEMPRE le moto della pagina 1 (limit 24) ad ogni cambio filtro
+  loadMotos()
+}, { deep: true })
+
+</script>

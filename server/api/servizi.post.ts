@@ -1,12 +1,8 @@
 import { z } from 'zod'
-import { createClient } from '@supabase/supabase-js'
+import { getSupabaseClient, getSupabaseServiceClient, getSupabaseAuthClient } from '~/server/utils/supabase'
 
-const supabaseUrl = process.env.SUPABASE_URL || 'https://xffcrstnyfjthlaurlyx.supabase.co'
-const supabaseKey = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTgwNjA4OTgsImV4cCI6MjA3MzYzNjg5OH0.ksZs9k0fYCUZ0nKvF-s8LNL3SQQbppifIbtTVxpyQUE'
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1ODA2MDg5OCwiZXhwIjoyMDczNjM2ODk4fQ.Kij1kL_Ja1i0zEAguZ0gooRv-YCic-THL-DDfLVubBY'
-
-const supabase = createClient(supabaseUrl, supabaseKey)
-const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey)
+const supabase = getSupabaseClient()
+const supabaseAdmin = getSupabaseServiceClient()
 
 // Schema di validazione
 const createServizioSchema = z.object({
@@ -41,17 +37,7 @@ export default defineEventHandler(async (event) => {
     }
 
     // Verifica il token e ottieni l'utente - usa questo client per tutte le operazioni DB
-    const supabaseAuth = createClient(
-      supabaseUrl,
-      supabaseKey,
-      {
-        global: {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        }
-      }
-    )
+    const supabaseAuth = getSupabaseAuthClient(token)
 
     const { data: { user }, error: authError } = await supabaseAuth.auth.getUser(token)
     

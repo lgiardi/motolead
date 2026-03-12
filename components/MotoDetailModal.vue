@@ -10,7 +10,15 @@
       <div class="absolute inset-0 bg-white overflow-y-auto">
         <!-- Header -->
         <div class="sticky top-0 bg-white border-b border-gray-200 z-10 flex items-center justify-between px-4 py-3 shadow-sm">
-          <h2 class="text-lg font-semibold text-gray-900 truncate">
+          <h2 class="text-lg font-semibold text-gray-900 truncate flex items-center gap-2">
+            <img
+              v-if="logoUrl"
+              :src="logoUrl"
+              alt="Logo marca"
+              class="h-8 md:h-10 w-auto object-contain"
+              loading="eager"
+              decoding="async"
+            />
             {{ title || 'Dettaglio moto' }}
           </h2>
           <button
@@ -38,6 +46,7 @@ import { onMounted, onUnmounted, watch } from 'vue'
 const props = defineProps<{
   open: boolean
   title?: string
+  logoUrl?: string
 }>()
 
 const emit = defineEmits<{

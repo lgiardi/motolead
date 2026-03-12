@@ -1,18 +1,10 @@
-import { createClient } from '@supabase/supabase-js'
 import { getConcessionarioIdFromSlugOrId } from '../../../utils/concessionarioSlug'
+import { getSupabaseClient, getSupabaseServiceClient } from '~/server/utils/supabase'
+import { normalizeImageUrl, normalizeImageUrls } from '~/server/utils/normalizeImageUrl'
 
-const supabaseUrl = process.env.SUPABASE_URL || 'https://xffcrstnyfjthlaurlyx.supabase.co'
-const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTgwNjA4OTgsImV4cCI6MjA3MzYzNjg5OH0.ksZs9k0fYCUZ0nKvF-s8LNL3SQQbppifIbtTVxpyQUE'
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1ODA2MDg5OCwiZXhwIjoyMDczNjM2ODk4fQ.Kij1kL_Ja1i0zEAguZ0gooRv-YCic-THL-DDfLVubBY'
-
-const supabase = createClient(supabaseUrl, supabaseAnonKey)
+const supabase = getSupabaseClient()
 // Client con SERVICE_ROLE_KEY per bypassare RLS su moto_concessionari e moto
-const supabaseService = createClient(supabaseUrl, supabaseServiceKey, {
-  auth: {
-    persistSession: false,
-    autoRefreshToken: false
-  }
-})
+const supabaseService = getSupabaseServiceClient()
 
 export default defineEventHandler(async (event) => {
   try {
@@ -231,8 +223,10 @@ export default defineEventHandler(async (event) => {
           categoria: moto.categoria,
           cilindrata: moto.cilindrata,
           prezzo: mc.prezzo_speciale || moto.prezzo,
-          immagineUrl: mc.foto_principale || moto.immagine_copertina,
-          immaginiGallery: Array.isArray(mc.foto_gallery) ? mc.foto_gallery : (moto.immagini_gallery || []),
+          immagineUrl: normalizeImageUrl(mc.foto_principale || moto.immagine_copertina),
+          immaginiGallery: normalizeImageUrls(
+            Array.isArray(mc.foto_gallery) ? mc.foto_gallery : (moto.immagini_gallery || [])
+          ),
           isDisponibile: moto.is_disponibile,
           isPromozione: moto.is_promozione,
           pesoASecco: moto.peso_a_secco,

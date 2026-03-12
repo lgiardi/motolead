@@ -14,6 +14,9 @@
             :alt="`Immagine principale`"
             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             draggable="false"
+            loading="eager"
+            decoding="async"
+            fetchpriority="high"
           />
           <div v-if="images.length > 5" class="absolute bottom-4 right-4 bg-white px-4 py-2 rounded-lg shadow-lg font-medium text-sm">
             Mostra tutte le foto
@@ -31,6 +34,9 @@
             :alt="`Immagine 2`"
             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             draggable="false"
+            loading="lazy"
+            decoding="async"
+            fetchpriority="low"
           />
         </div>
 
@@ -45,6 +51,9 @@
             :alt="`Immagine 3`"
             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             draggable="false"
+            loading="lazy"
+            decoding="async"
+            fetchpriority="low"
           />
         </div>
 
@@ -59,6 +68,9 @@
             :alt="`Immagine 4`"
             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             draggable="false"
+            loading="lazy"
+            decoding="async"
+            fetchpriority="low"
           />
         </div>
 
@@ -73,6 +85,9 @@
             :alt="`Immagine 5`"
             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             draggable="false"
+            loading="lazy"
+            decoding="async"
+            fetchpriority="low"
           />
           <!-- Overlay scuro se ci sono più di 5 immagini -->
           <div 
@@ -118,6 +133,9 @@
               class="w-full h-full object-contain bg-gray-100"
               draggable="false"
               @click="openImageModal(image, index)"
+              :loading="index === mobileCurrentIndex ? 'eager' : 'lazy'"
+              decoding="async"
+              :fetchpriority="index === mobileCurrentIndex ? 'high' : 'low'"
             />
           </div>
         </div>
@@ -198,6 +216,8 @@
             :alt="`Thumbnail ${index + 1}`"
             class="w-full h-full object-cover"
             draggable="false"
+            loading="lazy"
+            decoding="async"
           />
         </button>
       </div>

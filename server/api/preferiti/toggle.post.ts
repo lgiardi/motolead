@@ -1,17 +1,7 @@
-import { createClient } from '@supabase/supabase-js'
-
-const config = useRuntimeConfig()
-const supabaseUrl = config.public.supabaseUrl
-const supabaseAnonKey = config.public.supabaseAnonKey
-const supabaseServiceKey = config.supabaseServiceRoleKey
+import { getSupabaseServiceClient } from '~/server/utils/supabase'
 
 // Usa service key per bypassare RLS
-const supabase = supabaseServiceKey ? createClient(supabaseUrl, supabaseServiceKey, {
-  auth: {
-    autoRefreshToken: false,
-    persistSession: false
-  }
-}) : createClient(supabaseUrl, supabaseAnonKey)
+const supabase = getSupabaseServiceClient()
 
 export default defineEventHandler(async (event) => {
   try {

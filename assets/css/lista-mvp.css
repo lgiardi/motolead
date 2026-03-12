@@ -1,0 +1,43 @@
+/* Stili da MVP lista.html - identici al template */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+.tooltip .tooltiptext {
+    visibility: hidden; width: 180px; background-color: #111827; color: #fff;
+    text-align: center; border-radius: 10px; padding: 8px 10px; position: absolute;
+    z-index: 50; bottom: 130%; right: 0; opacity: 0; transition: opacity 0.2s;
+    font-size: 11px; font-weight: 500; line-height: 1.4; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.2);
+}
+.tooltip:hover .tooltiptext { visibility: visible; opacity: 1; }
+
+select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2378819c'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.875rem center;
+    background-size: 1rem;
+}
+
+.search-select {
+    transition: background 0.15s ease;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2394a3b8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding-right: 28px !important;
+}
+.search-select:hover { background-color: #f1f5f9; }
+.search-select:focus { outline: none; background-color: #fff; }
+.search-select option:first-child { color: #94a3b8; }
+
+.card-hover { transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease; }
+.card-hover:hover { transform: translateY(-2px); box-shadow: 0 20px 40px -15px rgba(0,0,0,0.1), 0 0 0 2px #8abf44; }
+.card-hover:hover .card-block { border-color: #8abf44; }
+
+.card-block { transition: border-color 0.2s ease; }
+@media (min-width: 1024px) { .card-block { min-height: 130px; } }
+
+.btn-cta { transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s; }
+.btn-cta:hover { transform: translateY(-1px); box-shadow: 0 8px 20px -4px rgba(138,191,68,0.4); }
+.btn-cta:active { transform: translateY(0); }

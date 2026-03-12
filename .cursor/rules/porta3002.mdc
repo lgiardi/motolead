@@ -1,6 +1,8 @@
 ---
+description: 
 alwaysApply: true
 ---
+
 avvia il serve sempre sulla porta 3002
 usa sempre pnpm
 non cambiare mai layout o qualsiasi logica senza la mia utorizzazione , se hai dei dubbi chiedimi sempre una conferma
@@ -18,3 +20,11 @@ Rifaccio il file da zero ma deve essere IDENTICO al backup
 Aggiungo SOLO le modifiche richieste
 Testo internamente che la sintassi sia corretta prima di confermare
 Non devo più fare modifiche parziali che corrompono i file. Se non sono sicuro di poter modificare senza errori, ricreo tutto da zero ma perfettamente identico con solo le modifiche necessarie.
+
+struttura il codice sempre a componenti e richiamali
+
+il caricamento di ogni pagina dve essere superveloce ottimizza sempre il codice er questo senza usare sistemi di cache a meno che non ti venga detto
+
+tutti deve essere sempre dinamico con dati che provengono dal dbase supabase
+
+richiama sempre la connessione supabase globale quando ti servve non fare connessioni singole

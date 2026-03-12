@@ -7,7 +7,9 @@
     "dev": "nuxt dev --port 3002",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare"
+    "postinstall": "nuxt prepare",
+    "sync-images:ducati": "node scripts/sync-ducati-images.mjs --brand Ducati",
+    "sync-images:honda": "node scripts/sync-ducati-images.mjs --brand Honda"
   },
   "dependencies": {
     "@nuxtjs/supabase": "^1.6.2",

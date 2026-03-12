@@ -1,9 +1,9 @@
-import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { writeFile, mkdir } from 'fs/promises'
 import { join } from 'path'
 import { existsSync } from 'fs'
 import { createError, defineEventHandler, getHeader, readMultipartFormData } from 'h3'
+import { getSupabaseAuthClient } from '~/server/utils/supabase'
 
 const uploadSchema = z.object({
   file: z.any(), // File object
@@ -22,10 +22,7 @@ export default defineEventHandler(async (event) => {
     }
 
     const token = authHeader.split(' ')[1]
-    const supabase = createClient(
-      'https://xffcrstnyfjthlaurlyx.supabase.co',
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTgwNjA4OTgsImV4cCI6MjA3MzYzNjg5OH0.ksZs9k0fYCUZ0nKvF-s8LNL3SQQbppifIbtTVxpyQUE'
-    )
+    const supabase = getSupabaseAuthClient(token)
 
     // Verifica token
     const { data: { user }, error: authError } = await supabase.auth.getUser(token)
@@ -57,9 +54,15 @@ export default defineEventHandler(async (event) => {
       })
     }
 
-    // Valida tipo file
-    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
-    if (!allowedTypes.includes(file.type || '')) {
+    // Valida tipo file (mime o estensione)
+    const allowedTypes = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/pjpeg', 'image/jfif'])
+    const allowedExtensions = new Set(['jpg', 'jpeg', 'png', 'webp'])
+    const fileType = (file.type || '').toLowerCase()
+    const rawExtension = file.filename.split('.').pop()
+    const extension = (rawExtension || '').toLowerCase()
+    const isAllowedByType = fileType && allowedTypes.has(fileType)
+    const isAllowedByExt = extension && allowedExtensions.has(extension)
+    if (!isAllowedByType && !isAllowedByExt) {
       throw createError({
         statusCode: 400,
         statusMessage: 'Tipo file non supportato. Usa JPG, PNG o WebP'
@@ -78,8 +81,8 @@ export default defineEventHandler(async (event) => {
     // Genera nome file unico
     const timestamp = Date.now()
     const randomString = Math.random().toString(36).substring(2, 8)
-    const extension = file.filename.split('.').pop()
-    const filename = `moto_${timestamp}_${randomString}.${extension}`
+    const safeExtension = extension || 'jpg'
+    const filename = `moto_${timestamp}_${randomString}.${safeExtension}`
     const filepath = join(uploadDir, filename)
     
     console.log('Salvo file:', filepath)

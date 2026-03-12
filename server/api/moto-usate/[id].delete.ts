@@ -1,5 +1,5 @@
-import { createClient } from '@supabase/supabase-js'
 import { createError, defineEventHandler, getRouterParam, getHeader } from 'h3'
+import { getSupabaseServiceClient } from '~/server/utils/supabase'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -12,17 +12,8 @@ export default defineEventHandler(async (event) => {
       })
     }
 
-    const supabaseUrl = 'https://xffcrstnyfjthlaurlyx.supabase.co'
-    const supabaseServiceKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1ODA2MDg5OCwiZXhwIjoyMDczNjM2ODk4fQ.Kij1kL_Ja1i0zEAguZ0gooRv-YCic-THL-DDfLVubBY'
 
-    if (!supabaseUrl || !supabaseServiceKey) {
-      throw createError({
-        statusCode: 500,
-        statusMessage: 'Configurazione Supabase mancante'
-      })
-    }
-
-    const supabase = createClient(supabaseUrl, supabaseServiceKey)
+    const supabase = getSupabaseServiceClient()
 
     // Ottieni l'utente corrente dalla sessione
     const authHeader = getHeader(event, 'authorization')
