@@ -1,9 +1,11 @@
-import { createClient } from '@supabase/supabase-js'
+import { getSupabaseServiceClient } from '~/server/utils/supabase'
 
-const supabaseUrl = process.env.SUPABASE_URL || 'https://xffcrstnyfjthlaurlyx.supabase.co'
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1ODA2MDg5OCwiZXhwIjoyMDczNjM2ODk4fQ.Kij1kL_Ja1i0zEAguZ0gooRv-YCic-THL-DDfLVubBY'
-
-const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey)
+function getSupabaseAdmin () {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error('SUPABASE_SERVICE_ROLE_KEY deve essere impostata per syncMotoConcessionarioByMarche')
+  }
+  return getSupabaseServiceClient()
+}
 
 /**
  * Sincronizza i collegamenti moto-concessionario in base alle marche selezionate
@@ -38,7 +40,7 @@ export async function syncMotoConcessionarioByMarche(
     if (marcheNorm.length === 0) {
       console.log('⚠️ Nessuna marca selezionata, rimuovo tutti i collegamenti automatici')
       // Rimuovi tutti i collegamenti automatici
-      const { error: deleteError } = await supabaseAdmin
+      const { error: deleteError } = await getSupabaseAdmin()
         .from('moto_concessionari')
         .delete()
         .eq('concessionario_id', concessionarioId)
@@ -57,7 +59,7 @@ export async function syncMotoConcessionarioByMarche(
     // 1. AGGIUNGI: Crea collegamenti per TUTTE le marche selezionate
     {
       // Recupera tutte le moto disponibili e filtra per marche (case-insensitive)
-      const { data: allMotos, error: allMotosError } = await supabaseAdmin
+      const { data: allMotos, error: allMotosError } = await getSupabaseAdmin()
         .from('moto')
         .select('id, marca')
         .eq('is_disponibile', true)
@@ -81,7 +83,7 @@ export async function syncMotoConcessionarioByMarche(
       if (motosFiltered.length > 0) {
         // Recupera i collegamenti esistenti per evitare duplicati
         const motoIds = motosFiltered.map(m => m.id.toString())
-        const { data: existingLinks } = await supabaseAdmin
+        const { data: existingLinks } = await getSupabaseAdmin()
           .from('moto_concessionari')
           .select('moto_id')
           .eq('concessionario_id', concessionarioId)
@@ -109,7 +111,7 @@ export async function syncMotoConcessionarioByMarche(
             selezionata_manualmente: false // Collegamento automatico
           }))
 
-          const { error: insertError } = await supabaseAdmin
+          const { error: insertError } = await getSupabaseAdmin()
             .from('moto_concessionari')
             .insert(insertData)
 
@@ -127,7 +129,7 @@ export async function syncMotoConcessionarioByMarche(
 
     // 2. RIMUOVI: Elimina collegamenti automatici per marche NON più selezionate
     // Recupera tutte le moto collegate automaticamente a questo concessionario
-    const { data: existingAutoLinks } = await supabaseAdmin
+    const { data: existingAutoLinks } = await getSupabaseAdmin()
       .from('moto_concessionari')
       .select('moto_id')
       .eq('concessionario_id', concessionarioId)
@@ -136,7 +138,7 @@ export async function syncMotoConcessionarioByMarche(
     if (existingAutoLinks && existingAutoLinks.length > 0) {
       // Recupera le marche delle moto collegate
       const motoIdsAuto = existingAutoLinks.map(l => l.moto_id.toString())
-      const { data: motosAuto } = await supabaseAdmin
+      const { data: motosAuto } = await getSupabaseAdmin()
         .from('moto')
         .select('id, marca')
         .in('id', motoIdsAuto)
@@ -150,7 +152,7 @@ export async function syncMotoConcessionarioByMarche(
       if (motosToRemove.length > 0) {
         const motoIdsToRemove = motosToRemove.map(m => m.id.toString())
         
-        const { error: deleteError } = await supabaseAdmin
+        const { error: deleteError } = await getSupabaseAdmin()
           .from('moto_concessionari')
           .delete()
           .eq('concessionario_id', concessionarioId)

@@ -246,7 +246,7 @@ export default defineEventHandler(async (event) => {
     if (concessionarioIds.length > 0) {
       const { data: concessionari, error: concError } = await supabase
         .from('concessionari')
-        .select('id, nome, citta, provincia, telefono, email, via, status, ragione_sociale, cap, tipo_concessionario, marche_ufficiali')
+        .select('id, nome, citta, provincia, telefono, email, via, status, ragione_sociale, cap, tipo_concessionario, marche_ufficiali, marche_selezionate')
         .in('id', concessionarioIds)
         .eq('status', 'active')
 
@@ -508,7 +508,8 @@ export default defineEventHandler(async (event) => {
           nome_concessionario: googleData?.nome_concessionario || null, // Nome da Google Places cache
           ragione_sociale: c.concessionari.ragione_sociale || null,
           tipo_concessionario: c.concessionari.tipo_concessionario || null, // ufficiale | multimarca | autorizzato | usato
-          marche_ufficiali: c.concessionari.marche_ufficiali || [], // JSONB: marchi per cui è ufficiale
+          marche_ufficiali: c.concessionari.marche_ufficiali || [],
+          marche_selezionate: c.concessionari.marche_selezionate || [], // marchi per cui è rivenditore selezionato (es. Honda)
           marche_ufficiali_loghi: (() => {
             const marcheList = Array.isArray(c.concessionari.marche_ufficiali) ? c.concessionari.marche_ufficiali : []
             return marcheList

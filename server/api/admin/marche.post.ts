@@ -14,7 +14,6 @@ export default defineEventHandler(async (event) => {
     .from('marche')
     .insert({
       marca: name,
-      nome: name,
       logo_marca: logo_marca || null,
       logo_url: logo_url || null
     })

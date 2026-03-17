@@ -1,14 +1,22 @@
 <template>
   <div class="space-y-4">
-    <div class="flex justify-between items-center">
+    <div class="flex justify-between items-center flex-wrap gap-2">
       <h2 class="text-lg font-semibold text-gray-900">Moto (catalogo)</h2>
-      <button
-        type="button"
-        class="bg-[#90c149] text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-[#7ba83a]"
-        @click="openForm()"
-      >
-        Aggiungi moto
-      </button>
+      <div class="flex items-center gap-2">
+        <input
+          v-model="searchQuery"
+          type="search"
+          placeholder="Cerca marca, modello, allestimento..."
+          class="rounded-md border border-gray-300 px-3 py-1.5 text-sm w-56 focus:ring-[#90c149] focus:border-[#90c149]"
+        />
+        <button
+          type="button"
+          class="bg-[#90c149] text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-[#7ba83a]"
+          @click="openForm()"
+        >
+          Aggiungi moto
+        </button>
+      </div>
     </div>
     <div v-if="loading" class="text-gray-500 py-4">Caricamento...</div>
     <div v-else class="bg-white rounded-lg shadow overflow-x-auto">
@@ -25,7 +33,7 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-200">
-          <tr v-for="m in list" :key="m.id" class="hover:bg-gray-50">
+          <tr v-for="m in listFiltered" :key="m.id" class="hover:bg-gray-50">
             <td class="px-4 py-2">
               <img v-if="m.immagine_copertina" :src="m.immagine_copertina" :alt="m.marca + ' ' + m.modello" class="h-10 w-14 object-cover rounded">
               <span v-else class="text-gray-400 text-xs">—</span>
@@ -213,10 +221,22 @@
 <script setup>
 const props = defineProps({ token: { type: String, default: '' } })
 const list = ref([])
+const searchQuery = ref('')
 const total = ref(0)
 const loading = ref(true)
 const showModal = ref(false)
 const editing = ref(null)
+const listFiltered = computed(() => {
+  const q = (searchQuery.value || '').trim().toLowerCase()
+  if (!q) return list.value
+  return list.value.filter(m => {
+    const marca = (m.marca || '').toLowerCase()
+    const modello = (m.modello || '').toLowerCase()
+    const allestimento = (m.allestimento || '').toLowerCase()
+    const categoria = (m.categoria || '').toLowerCase()
+    return marca.includes(q) || modello.includes(q) || allestimento.includes(q) || categoria.includes(q)
+  })
+})
 const toDelete = ref(null)
 function getDefaultForm() {
   return {

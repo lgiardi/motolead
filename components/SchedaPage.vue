@@ -224,16 +224,28 @@ const route = useRoute()
 const chipFilters = ref({ tipologia: '', stock: '', servizi: '' })
 const selectedIds = ref<string[]>([])
 
+// Base: rivenditori collegati a questa moto. Se è selezionata una città (es. Genova), mostriamo solo
+// quelli in quella città, così il numero offerte coincide con la lista (es. 89 e non 146).
+const rivenditoriCollegati = computed(() => {
+  const raw = props.moto?.concessionari
+  const tutti = Array.isArray(raw) ? raw : []
+  const citta = (props.moto?.cittaSelezionata || '').trim()
+  if (!citta) return tutti
+  return tutti.filter((d: any) => (d.citta || '').toLowerCase() === citta.toLowerCase())
+})
+
 const dealerCounts = computed(() => {
-  const dealers = props.moto?.concessionari || []
+  const dealers = rivenditoriCollegati.value
   return {
     ufficiali: dealers.filter((d: any) => d.tipo_concessionario === 'ufficiale').length,
-    multimarca: dealers.filter((d: any) => d.tipo_concessionario !== 'ufficiale').length
+    selezionati: dealers.filter((d: any) => d.tipo_concessionario === 'selezionato').length,
+    multimarca: dealers.filter((d: any) => d.tipo_concessionario === 'multimarca').length
   }
 })
 
+// Offerte attive = rivenditori collegati filtrati (il numero offerte coincide con il numero di rivenditori)
 const dealersFiltrati = computed(() => {
-  const dealers: any[] = props.moto?.concessionari || []
+  const dealers = rivenditoriCollegati.value
   return dealers.filter((d: any) => {
     if (chipFilters.value.tipologia && d.tipo_concessionario !== chipFilters.value.tipologia) return false
     if (chipFilters.value.stock && d.stato_consegna !== chipFilters.value.stock) return false
@@ -289,7 +301,7 @@ const tipMessage = computed(() => tipMessages[selectedIds.value.length] || tipMe
 
 function goToPreventivo() {
   if (!props.moto || selectedIds.value.length === 0) return
-  const dealers = (props.moto.concessionari || []).filter((d: any) => selectedIds.value.includes(d.id))
+  const dealers = rivenditoriCollegati.value.filter((d: any) => selectedIds.value.includes(d.id))
   // Salva la URL della scheda così il preventivo può tornare qui
   try {
     sessionStorage.setItem('lastSchedaRoute', route.fullPath)

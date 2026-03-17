@@ -1,14 +1,22 @@
 <template>
   <div class="space-y-4">
-    <div class="flex justify-between items-center">
+    <div class="flex justify-between items-center flex-wrap gap-2">
       <h2 class="text-lg font-semibold text-gray-900">Lead</h2>
-      <button
-        type="button"
-        class="bg-[#90c149] text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-[#7ba83a]"
-        @click="openForm()"
-      >
-        Inserisci lead
-      </button>
+      <div class="flex items-center gap-2">
+        <input
+          v-model="searchQuery"
+          type="search"
+          placeholder="Cerca cliente, email, concessionario..."
+          class="rounded-md border border-gray-300 px-3 py-1.5 text-sm w-56 focus:ring-[#90c149] focus:border-[#90c149]"
+        />
+        <button
+          type="button"
+          class="bg-[#90c149] text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-[#7ba83a]"
+          @click="openForm()"
+        >
+          Inserisci lead
+        </button>
+      </div>
     </div>
     <div v-if="loading" class="text-gray-500 py-4">Caricamento...</div>
     <div v-else class="bg-white rounded-lg shadow overflow-x-auto">
@@ -25,7 +33,7 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-200">
-          <tr v-for="l in list" :key="l.id" class="hover:bg-gray-50">
+          <tr v-for="l in listFiltered" :key="l.id" class="hover:bg-gray-50">
             <td class="px-4 py-2 text-sm text-gray-900">{{ l.nome_cliente }}</td>
             <td class="px-4 py-2 text-sm text-gray-600">{{ l.email_cliente }}</td>
             <td class="px-4 py-2 text-sm text-gray-600">{{ l.tipo_richiesta || '—' }}</td>
@@ -47,7 +55,7 @@
           </tr>
         </tbody>
       </table>
-      <p v-if="total > list.length" class="px-4 py-2 text-sm text-gray-500">Mostrati {{ list.length }} di {{ total }}</p>
+      <p v-if="total > 0" class="px-4 py-2 text-sm text-gray-500">Mostrati {{ listFiltered.length }} di {{ total }}</p>
     </div>
 
     <div v-if="showModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" @click.self="showModal = false">
@@ -101,11 +109,24 @@
 <script setup>
 const props = defineProps({ token: { type: String, default: '' } })
 const list = ref([])
+const searchQuery = ref('')
 const total = ref(0)
 const loading = ref(true)
 const showModal = ref(false)
 const concessionari = ref([])
 const form = ref({ nome_cliente: '', email_cliente: '', telefono_cliente: '', messaggio: '', tipo_richiesta: 'moto_nuova', concessionario_id: '' })
+const listFiltered = computed(() => {
+  const q = (searchQuery.value || '').trim().toLowerCase()
+  if (!q) return list.value
+  return list.value.filter(l => {
+    const nome = (l.nome_cliente || '').toLowerCase()
+    const email = (l.email_cliente || '').toLowerCase()
+    const conc = (l.concessionario_nome || '').toLowerCase()
+    const tipo = (l.tipo_richiesta || '').toLowerCase()
+    const status = (l.status || '').toLowerCase()
+    return nome.includes(q) || email.includes(q) || conc.includes(q) || tipo.includes(q) || status.includes(q)
+  })
+})
 
 function headers() {
   return props.token ? { Authorization: `Bearer ${props.token}` } : {}

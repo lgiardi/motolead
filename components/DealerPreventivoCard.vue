@@ -8,8 +8,10 @@
           class="text-[10px] font-extrabold uppercase tracking-widest px-2 py-1 rounded-md"
           :class="dealer.tipo === 'ufficiale'
             ? 'bg-blue-50 text-blue-700 border border-blue-100'
+            : dealer.tipo === 'selezionato'
+            ? 'bg-amber-50 text-amber-700 border border-amber-100'
             : 'bg-slate-100 text-slate-600 border border-slate-200'"
-        >{{ dealer.tipo === 'ufficiale' ? 'Ufficiale' : 'Multimarca' }}</span>
+        >{{ dealer.tipo === 'ufficiale' ? 'Ufficiale' : dealer.tipo === 'selezionato' ? 'Selezionato' : 'Multimarca' }}</span>
 
         <div class="flex items-center gap-2 mt-1.5">
           <h3 class="font-bold text-slate-900 text-[16px] select-none" style="filter:blur(4px)">Nome Rivenditore</h3>

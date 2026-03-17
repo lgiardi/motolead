@@ -1,14 +1,22 @@
 <template>
   <div class="space-y-4">
-    <div class="flex justify-between items-center">
+    <div class="flex justify-between items-center flex-wrap gap-2">
       <h2 class="text-lg font-semibold text-gray-900">Marche</h2>
-      <button
-        type="button"
-        class="bg-[#90c149] text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-[#7ba83a]"
-        @click="openForm()"
-      >
-        Aggiungi marca
-      </button>
+      <div class="flex items-center gap-2">
+        <input
+          v-model="searchQuery"
+          type="search"
+          placeholder="Cerca marche..."
+          class="rounded-md border border-gray-300 px-3 py-1.5 text-sm w-48 focus:ring-[#90c149] focus:border-[#90c149]"
+        />
+        <button
+          type="button"
+          class="bg-[#90c149] text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-[#7ba83a]"
+          @click="openForm()"
+        >
+          Aggiungi marca
+        </button>
+      </div>
     </div>
     <div v-if="loading" class="text-gray-500 py-4">Caricamento...</div>
     <div v-else-if="loadError" class="bg-amber-50 border border-amber-200 rounded-lg p-4 text-amber-800 text-sm">
@@ -16,6 +24,9 @@
     </div>
     <div v-else-if="list.length === 0" class="bg-white rounded-lg border border-gray-200 p-6 text-center text-gray-500">
       Nessuna marca in elenco. Usa <strong>Aggiungi marca</strong> per inserirne una.
+    </div>
+    <div v-else-if="listFiltered.length === 0" class="bg-white rounded-lg border border-gray-200 p-6 text-center text-gray-500">
+      Nessun risultato per «{{ searchQuery }}».
     </div>
     <div v-else class="bg-white rounded-lg shadow overflow-hidden">
       <table class="min-w-full divide-y divide-gray-200">
@@ -27,7 +38,7 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-200">
-          <tr v-for="m in list" :key="m.id || m.marca" class="hover:bg-gray-50">
+          <tr v-for="m in listFiltered" :key="m.id || m.marca" class="hover:bg-gray-50">
             <td class="px-4 py-2 text-sm text-gray-900">{{ m.marca || m.nome }}</td>
             <td class="px-4 py-2">
               <img v-if="m.logo_marca || m.logo_url" :src="m.logo_marca || m.logo_url" alt="" class="h-8 object-contain">
@@ -95,9 +106,18 @@
 <script setup>
 const props = defineProps({ token: { type: String, default: '' } })
 const list = ref([])
+const searchQuery = ref('')
 const loading = ref(true)
 const loadError = ref('')
 const showModal = ref(false)
+const listFiltered = computed(() => {
+  const q = (searchQuery.value || '').trim().toLowerCase()
+  if (!q) return list.value
+  return list.value.filter(m => {
+    const nome = (m.marca || m.nome || '').toLowerCase()
+    return nome.includes(q)
+  })
+})
 const editing = ref(null)
 const toDelete = ref(null)
 const form = ref({ marca: '', logo_marca: '' })
@@ -157,7 +177,7 @@ async function save() {
   try {
     if (editing.value) {
       const key = (editing.value.id ?? editing.value.marca)
-      await $fetch(`/api/admin/marche/${encodeURIComponent(key)}`, { method: 'PUT', headers: headers(), body: { nome: form.value.marca, logo_marca: form.value.logo_marca || null } })
+      await $fetch(`/api/admin/marche/${encodeURIComponent(key)}`, { method: 'PUT', headers: headers(), body: { marca: form.value.marca, logo_marca: form.value.logo_marca || null } })
     } else {
       await $fetch('/api/admin/marche', { method: 'POST', headers: headers(), body: { marca: form.value.marca, logo_marca: form.value.logo_marca || null } })
     }

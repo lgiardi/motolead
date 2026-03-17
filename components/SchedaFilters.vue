@@ -12,6 +12,7 @@
       <select class="absolute inset-0 opacity-0 w-full h-full cursor-pointer" :value="filters.tipologia" @change="emit('update:filters', { ...filters, tipologia: ($event.target as HTMLSelectElement).value })" aria-label="Tipologia dealer">
         <option value="">Tutti</option>
         <option value="ufficiale">Ufficiali ({{ counts.ufficiali }})</option>
+        <option value="selezionato">Selezionati ({{ counts.selezionati }})</option>
         <option value="multimarca">Multimarca ({{ counts.multimarca }})</option>
       </select>
     </div>
@@ -58,7 +59,7 @@
 <script setup lang="ts">
 const props = defineProps<{
   filters: { tipologia: string; stock: string; servizi: string }
-  counts: { ufficiali: number; multimarca: number }
+  counts: { ufficiali: number; selezionati: number; multimarca: number }
 }>()
 
 const emit = defineEmits<{

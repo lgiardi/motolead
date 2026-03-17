@@ -151,10 +151,9 @@
                 class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-[#90c149] focus:border-[#90c149] sm:text-sm"
               >
                 <option value="">Seleziona tipo</option>
-                <option value="ufficiale">Ufficiale</option>
-                <option value="autorizzato">Autorizzato</option>
+                <option value="ufficiale">Ufficiali</option>
+                <option value="selezionato">Selezionati</option>
                 <option value="multimarca">Multimarca</option>
-                <option value="usato">Specializzato Usato</option>
               </select>
                 </div>
               </div>

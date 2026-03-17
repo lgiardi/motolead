@@ -1,9 +1,11 @@
-import { createClient } from '@supabase/supabase-js'
+import { getSupabaseServiceClient } from '~/server/utils/supabase'
 
-const supabaseUrl = process.env.SUPABASE_URL || 'https://xffcrstnyfjthlaurlyx.supabase.co'
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmZmNyc3RueWZqdGhsYXVybHl4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1ODA2MDg5OCwiZXhwIjoyMDczNjM2ODk4fQ.Kij1kL_Ja1i0zEAguZ0gooRv-YCic-THL-DDfLVubBY'
-
-const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey)
+function getSupabaseAdmin () {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error('SUPABASE_SERVICE_ROLE_KEY deve essere impostata per syncAllConcessionariMoto')
+  }
+  return getSupabaseServiceClient()
+}
 
 /**
  * Sincronizza TUTTI i concessionari con le loro moto in base alle marche selezionate
@@ -14,7 +16,7 @@ export async function syncAllConcessionariMoto(): Promise<{ success: boolean; to
     console.log('🔄 Inizio sincronizzazione TUTTI i concessionari...')
 
     // 1. Recupera TUTTI i concessionari con marche selezionate
-    const { data: concessionari, error: concError } = await supabaseAdmin
+    const { data: concessionari, error: concError } = await getSupabaseAdmin()
       .from('concessionari')
       .select('id, marchi_trattati')
       .not('marchi_trattati', 'is', null)
@@ -32,7 +34,7 @@ export async function syncAllConcessionariMoto(): Promise<{ success: boolean; to
     console.log(`📊 Trovati ${concessionari.length} concessionari con marche selezionate`)
 
     // 2. Recupera TUTTE le moto disponibili (una volta sola)
-    const { data: allMotos, error: motosError } = await supabaseAdmin
+    const { data: allMotos, error: motosError } = await getSupabaseAdmin()
       .from('moto')
       .select('id, marca')
       .eq('is_disponibile', true)
@@ -80,7 +82,7 @@ export async function syncAllConcessionariMoto(): Promise<{ success: boolean; to
 
       // Recupera collegamenti esistenti per evitare duplicati
       const motoIds = motoToLink.map(m => m.id.toString())
-      const { data: existingLinks } = await supabaseAdmin
+      const { data: existingLinks } = await getSupabaseAdmin()
         .from('moto_concessionari')
         .select('moto_id')
         .eq('concessionario_id', conc.id)
@@ -106,7 +108,7 @@ export async function syncAllConcessionariMoto(): Promise<{ success: boolean; to
           selezionata_manualmente: false
         }))
 
-        const { error: insertError } = await supabaseAdmin
+        const { error: insertError } = await getSupabaseAdmin()
           .from('moto_concessionari')
           .insert(insertData)
 

@@ -11,8 +11,8 @@
       <div class="flex items-center gap-2 flex-wrap">
         <span
           class="text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-1 rounded-md"
-          :class="dealer.tipo_concessionario === 'ufficiale' ? 'bg-blue-50 text-blue-700 border border-blue-100' : 'bg-slate-100 text-slate-600 border border-slate-200'"
-        >{{ dealer.tipo_concessionario === 'ufficiale' ? 'Ufficiale' : 'Multimarca' }}</span>
+          :class="dealer.tipo_concessionario === 'ufficiale' ? 'bg-blue-50 text-blue-700 border border-blue-100' : dealer.tipo_concessionario === 'selezionato' ? 'bg-amber-50 text-amber-700 border border-amber-100' : 'bg-slate-100 text-slate-600 border border-slate-200'"
+        >{{ dealer.tipo_concessionario === 'ufficiale' ? 'Ufficiale' : dealer.tipo_concessionario === 'selezionato' ? 'Selezionato' : 'Multimarca' }}</span>
 
         <span v-if="hasPreventivo" class="bg-[#8abf44]/10 text-[#8abf44] border border-[#8abf44]/30 text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-1 rounded-md flex items-center gap-1">
           <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>

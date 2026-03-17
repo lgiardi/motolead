@@ -28,6 +28,7 @@
         <AdminMotoSection v-show="activeTab === 'moto'" :token="authToken" />
         <AdminConcessionariSection v-show="activeTab === 'concessionari'" :token="authToken" />
         <AdminLeadSection v-show="activeTab === 'lead'" :token="authToken" />
+        <AdminResetDataentrySection v-show="activeTab === 'reset'" :token="authToken" />
       </template>
     </main>
   </div>
@@ -43,7 +44,8 @@ const tabs = [
   { id: 'marche', label: 'Marche' },
   { id: 'moto', label: 'Moto' },
   { id: 'concessionari', label: 'Concessionari' },
-  { id: 'lead', label: 'Lead' }
+  { id: 'lead', label: 'Lead' },
+  { id: 'reset', label: 'Reset dataentry' }
 ]
 const activeTab = ref('marche')
 

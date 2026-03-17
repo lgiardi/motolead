@@ -6,12 +6,13 @@ export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
   if (!id) throw createError({ statusCode: 400, statusMessage: 'ID richiesto' })
   const body = await readBody(event) || {}
-  const allowed = ['nome', 'email', 'citta', 'provincia', 'via', 'cap', 'status', 'ragione_sociale', 'telefono', 'tipo_concessionario', 'marche_ufficiali']
+  const allowed = ['nome', 'email', 'citta', 'provincia', 'via', 'cap', 'status', 'ragione_sociale', 'telefono', 'prefisso_telefono', 'tipo_concessionario', 'marche_ufficiali', 'numero_civico', 'regione']
   const updates: Record<string, unknown> = {}
   for (const key of allowed) {
     if (body[key] === undefined) continue
     if (key === 'status') updates[key] = body[key] === 'active' ? 'active' : 'pending'
     else if (key === 'marche_ufficiali') updates[key] = Array.isArray(body[key]) ? body[key] : []
+    else if (key === 'tipo_concessionario') updates[key] = (body[key] === 'ufficiale' || body[key] === 'multimarca' || body[key] === 'selezionato') ? body[key] : null
     else updates[key] = body[key] == null ? null : String(body[key]).trim()
   }
   if (Object.keys(updates).length === 0) {
