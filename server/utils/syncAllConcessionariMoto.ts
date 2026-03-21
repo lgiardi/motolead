@@ -18,8 +18,8 @@ export async function syncAllConcessionariMoto(): Promise<{ success: boolean; to
     // 1. Recupera TUTTI i concessionari con marche selezionate
     const { data: concessionari, error: concError } = await getSupabaseAdmin()
       .from('concessionari')
-      .select('id, marchi_trattati')
-      .not('marchi_trattati', 'is', null)
+      .select('id, marche_ufficiali')
+      .not('marche_ufficiali', 'is', null)
 
     if (concError) {
       console.error('❌ Errore nel recupero concessionari:', concError)
@@ -63,7 +63,7 @@ export async function syncAllConcessionariMoto(): Promise<{ success: boolean; to
 
     // 4. Per ogni concessionario, collega le moto delle sue marche
     for (const conc of concessionari) {
-      const marche = Array.isArray(conc.marchi_trattati) ? conc.marchi_trattati : []
+      const marche = Array.isArray(conc.marche_ufficiali) ? conc.marche_ufficiali : []
       if (marche.length === 0) continue
 
       const marcheNorm = marche.map(m => m.toLowerCase().trim()).filter(Boolean)

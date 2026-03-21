@@ -73,18 +73,61 @@
         <p class="text-[12px] font-semibold text-slate-700 leading-relaxed">"{{ dealer.testo_preventivo }}"</p>
       </div>
 
-      <!-- Stock -->
-      <div class="flex flex-wrap gap-2">
-        <span v-if="statoConsegna === 'in_pronta_consegna'" class="bg-green-50 text-green-700 border border-green-200 px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
-          Pronta consegna
-        </span>
+      <!-- Stock (v-if / v-else-if adiacenti) -->
+      <div class="flex flex-wrap gap-2 items-center">
+        <template v-if="statoConsegna === 'in_pronta_consegna'">
+          <!-- Un solo elemento: Pronta consegna + pallino/i colore + nome (niente duplicati sotto) -->
+          <span class="bg-green-50 text-green-800 border border-green-200 px-3 py-1.5 rounded-full text-[11px] font-bold inline-flex items-center gap-2 flex-wrap max-w-full">
+            <span class="inline-flex items-center gap-1.5 shrink-0">
+              <svg class="w-3.5 h-3.5 shrink-0 text-green-700" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
+              Pronta consegna
+            </span>
+            <template v-if="coloriPerDisplay.length">
+              <span class="text-green-500/80 font-normal hidden sm:inline" aria-hidden="true">·</span>
+              <span class="inline-flex items-center gap-x-2 gap-y-1 flex-wrap text-green-900">
+                <template v-for="(col, i) in coloriPerDisplay" :key="col.nome + '-' + i">
+                  <span class="inline-flex items-center gap-1.5">
+                    <span
+                      class="w-3.5 h-3.5 rounded-full shrink-0 ring-1 ring-black/10"
+                      :style="{ backgroundColor: col.hexDisplay }"
+                    />
+                    <span>{{ col.nome }}</span>
+                  </span>
+                  <span v-if="i < coloriPerDisplay.length - 1" class="text-green-600/70 font-normal">,</span>
+                </template>
+              </span>
+            </template>
+          </span>
+        </template>
         <span v-else-if="statoConsegna === 'km0'" class="bg-green-50 text-green-700 border border-green-200 px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
           Km 0
         </span>
         <span v-else-if="statoConsegna === 'in_arrivo'" class="bg-slate-50 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-full text-[11px] font-bold">In arrivo</span>
         <span v-else class="bg-slate-50 text-slate-600 border border-slate-200 px-3 py-1.5 rounded-full text-[11px] font-bold">Su ordinazione</span>
+      </div>
+
+      <!-- Colore/i: solo se NON pronta consegna (lì è già tutto nel badge sopra) -->
+      <div
+        v-if="coloriList.length && statoConsegna !== 'in_pronta_consegna'"
+        class="flex flex-wrap items-center gap-2 pt-0.5"
+      >
+        <span class="text-[10px] font-extrabold uppercase tracking-widest text-slate-500 shrink-0">{{ coloriNonProntaTitolo }}</span>
+        <div class="flex flex-wrap gap-2">
+          <span
+            v-for="(col, idx) in coloriPerDisplay"
+            :key="col.nome + '-' + idx"
+            class="inline-flex items-center gap-1.5 bg-slate-50 text-slate-800 px-3 py-1.5 rounded-full text-[11px] font-bold border"
+            :class="col.inSalone ? 'border-slate-200' : 'border-dashed border-slate-300'"
+          >
+            <span
+              class="w-3.5 h-3.5 rounded-full border shrink-0"
+              :style="{ backgroundColor: col.inSalone ? col.hexDisplay : 'transparent', borderColor: col.hexDisplay }"
+            />
+            {{ col.nome }}
+            <span class="text-[10px] font-semibold text-slate-500">({{ col.inSalone ? 'disponibile' : 'su ordinazione' }})</span>
+          </span>
+        </div>
       </div>
 
       <!-- Promozioni -->
@@ -95,15 +138,6 @@
       <!-- Servizi -->
       <div v-if="serviziList.length" class="flex flex-wrap gap-2">
         <span v-for="srv in serviziList" :key="srv" class="bg-slate-50 text-slate-600 border border-slate-200 px-3 py-1.5 rounded-full text-[11px] font-bold">{{ srv }}</span>
-      </div>
-
-      <!-- Colori -->
-      <div v-if="coloriList.length" class="flex flex-wrap gap-2 pt-1">
-        <span v-for="col in coloriList" :key="col.nome" class="inline-flex items-center gap-1.5 bg-slate-50 text-slate-700 px-3 py-1.5 rounded-full text-[11px] font-bold"
-          :class="col.inSalone ? 'border border-slate-200' : 'border border-dashed border-slate-300'">
-          <span class="w-3 h-3 rounded-full border" :style="{ backgroundColor: col.inSalone ? col.hex : 'transparent', borderColor: col.hex }"></span>
-          {{ col.nome }} {{ col.inSalone ? 'in salone' : 'su ordinazione' }}
-        </span>
       </div>
     </div>
 
@@ -187,18 +221,113 @@ const serviziList = computed<string[]>(() => {
   return list
 })
 
-const coloriList = computed<{ nome: string; hex: string; inSalone: boolean }[]>(() => {
-  const c = props.dealer.colore
-  if (!c) return []
-  const raw = typeof c === 'string' ? (() => { try { return JSON.parse(c) } catch { return null } })() : c
-  if (!raw) return []
+/** Hex per nome colore comune (quando il DB non ha hex o ha solo il placeholder grigio). */
+const NOME_TO_HEX: Record<string, string> = {
+  nero: '#171717',
+  bianco: '#f8fafc',
+  rosso: '#dc2626',
+  blu: '#2563eb',
+  grigio: '#64748b',
+  argento: '#94a3b8',
+  giallo: '#eab308',
+  verde: '#16a34a',
+  arancione: '#ea580c',
+  marrone: '#78350f'
+}
+
+function hexFromNome (nome: string): string {
+  const key = nome.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+  return NOME_TO_HEX[key] || '#94a3b8'
+}
+
+const GENERIC_HEX = new Set(['', '#94a3b8', '#cbd5e1'])
+
+function hexForDot (nome: string, hex: string): string {
+  const h = (hex || '').trim().toLowerCase()
+  if (h && !GENERIC_HEX.has(h)) return hex.trim()
+  return hexFromNome(nome)
+}
+
+function parseColoreSingolo (
+  raw: unknown,
+  prontaConsegna: boolean
+): { nome: string; hex: string; inSalone: boolean }[] {
+  if (raw == null || raw === '') return []
+  if (typeof raw === 'string') {
+    const t = raw.trim()
+    if (!t) return []
+    try {
+      const j = JSON.parse(t)
+      return parseColoreSingolo(j, prontaConsegna)
+    } catch {
+      return [{ nome: t, hex: hexFromNome(t), inSalone: prontaConsegna }]
+    }
+  }
   if (Array.isArray(raw)) {
-    return raw.map((item: any) => ({
-      nome: typeof item === 'string' ? item : (item.nome || item.name || ''),
-      hex: item.hex || item.color || '#94a3b8',
-      inSalone: item.in_salone !== false
-    })).filter(x => x.nome)
+    const out: { nome: string; hex: string; inSalone: boolean }[] = []
+    for (const item of raw) {
+      if (typeof item === 'string' && item.trim()) {
+        const n = item.trim()
+        out.push({ nome: n, hex: hexFromNome(n), inSalone: prontaConsegna })
+        continue
+      }
+      if (item && typeof item === 'object') {
+        const nome = String((item as any).nome || (item as any).name || '').trim()
+        if (!nome) continue
+        const explicitIn = (item as any).in_salone === true || (item as any).inSalone === true
+        const explicitOut = (item as any).in_salone === false || (item as any).inSalone === false
+        const rawHex = String((item as any).hex || (item as any).color || '').trim()
+        out.push({
+          nome,
+          hex: rawHex && !GENERIC_HEX.has(rawHex.toLowerCase()) ? rawHex : hexFromNome(nome),
+          inSalone: prontaConsegna ? !explicitOut : explicitIn
+        })
+      }
+    }
+    return out
+  }
+  if (typeof raw === 'object' && raw !== null) {
+    const o = raw as Record<string, unknown>
+    const nome = String(o.nome || o.name || '').trim()
+    if (!nome) return []
+    const explicitIn = o.in_salone === true || o.inSalone === true
+    const explicitOut = o.in_salone === false || o.inSalone === false
+    const rawHex = String(o.hex || o.color || '').trim()
+    return [{
+      nome,
+      hex: rawHex && !GENERIC_HEX.has(rawHex.toLowerCase()) ? rawHex : hexFromNome(nome),
+      inSalone: prontaConsegna ? !explicitOut : explicitIn
+    }]
   }
   return []
+}
+
+/** Colori da `colori` (preferito) o `colore` (legacy), come in lista / API moto_concessionari. */
+const coloriList = computed<{ nome: string; hex: string; inSalone: boolean }[]>(() => {
+  const pronta = statoConsegna.value === 'in_pronta_consegna'
+  let coloriRaw: unknown = props.dealer.colori
+  if (typeof coloriRaw === 'string') {
+    try {
+      coloriRaw = JSON.parse(coloriRaw)
+    } catch {
+      coloriRaw = null
+    }
+  }
+  if (Array.isArray(coloriRaw) && coloriRaw.length) {
+    return parseColoreSingolo(coloriRaw, pronta)
+  }
+  return parseColoreSingolo(props.dealer.colore, pronta)
 })
+
+const coloriPerDisplay = computed(() =>
+  coloriList.value.map((c) => ({
+    nome: c.nome,
+    hexDisplay: hexForDot(c.nome, c.hex),
+    inSalone: c.inSalone
+  }))
+)
+
+const coloriNonProntaTitolo = computed(() =>
+  coloriList.value.length > 1 ? 'Colori' : 'Colore'
+)
 </script>

@@ -14,18 +14,8 @@
             </NuxtLink>
           </div>
 
-          <!-- User Menu -->
-          <div class="flex items-center space-x-4">
-            <div class="text-sm text-gray-600">
-              Benvenuto, <span class="font-medium">{{ dealerData?.nome }}</span>
-            </div>
-            <button 
-              @click="handleLogout"
-              class="text-gray-500 hover:text-gray-700 text-sm"
-            >
-              Logout
-            </button>
-          </div>
+          <!-- Stesso menu a comparsa di tutte le pagine -->
+          <UserMenuDropdown />
         </div>
       </div>
     </header>
@@ -537,16 +527,6 @@ const formatDate = (dateString) => {
     hour: '2-digit',
     minute: '2-digit'
   })
-}
-
-const handleLogout = async () => {
-  try {
-    const { error } = await supabase.auth.signOut()
-    if (error) throw error
-    await navigateTo('/')
-  } catch (error) {
-    console.error('Errore durante il logout:', error)
-  }
 }
 
 // Inizializzazione

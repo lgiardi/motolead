@@ -112,22 +112,22 @@
               </label>
             </div>
 
-            <!-- Dove acquistarla: filtro città + stock aggregato (no lista venditori) -->
+            <!-- Dove acquistarla: filtro provincia + stock aggregato (no lista venditori) -->
             <div class="mb-4">
-              <label class="block text-sm font-medium text-gray-700 mb-2 text-center">Scegli dove ritirarla</label>
+              <label class="block text-sm font-medium text-gray-700 mb-2 text-center">Scegli la provincia di ritiro</label>
               <select
-                v-model="cittaSelezionata"
-                @change="onCityChange"
+                v-model="geoSelezionata"
+                @change="onGeoChange"
                 class="w-full max-w-md mx-auto p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#90c149] focus:border-transparent block"
               >
-                <option value="">Tutte le città</option>
-                <option v-for="c in tutteLeCitta" :key="c.citta" :value="c.citta">{{ c.citta }} ({{ c.count }})</option>
+                <option value="">Tutta Italia</option>
+                <option v-for="p in tutteLeProvince" :key="p.label" :value="p.label">{{ p.label }} ({{ p.count }})</option>
               </select>
             </div>
 
-            <div v-if="cittaSelezionata" class="max-w-md mx-auto mb-6">
+            <div v-if="geoSelezionata" class="max-w-md mx-auto mb-6">
               <div class="p-3 bg-green-50 border border-green-200 rounded-lg text-center">
-                <p class="text-sm text-green-800 font-semibold mb-2">{{ cittaSelezionata }}</p>
+                <p class="text-sm text-green-800 font-semibold mb-2">{{ geoSelezionata }}</p>
                 <div class="flex flex-wrap justify-center gap-2">
                   <span v-if="concessionariPronta.length > 0" class="inline-flex items-center gap-1 px-2.5 py-1 bg-black text-white border-2 border-[#90c149] rounded-full text-xs font-medium">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
@@ -140,7 +140,7 @@
               </div>
             </div>
             <div v-else class="max-w-md mx-auto mb-6">
-              <p class="text-sm text-gray-500 text-center">Seleziona una città per vedere la disponibilità</p>
+              <p class="text-sm text-gray-500 text-center">Seleziona una provincia per vedere la disponibilità</p>
             </div>
 
             <!-- Specifiche tecniche -->
@@ -175,7 +175,7 @@
                 <span v-if="concessionariInArrivo.length > 0" class="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-amber-300 rounded-full text-sm font-medium text-amber-800">{{ concessionariInArrivo.length }} in arrivo</span>
                 <span v-if="concessionariOrdinabili.length > 0" class="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-gray-300 rounded-full text-sm font-medium text-gray-700">{{ concessionariOrdinabili.length }} su ordinazione</span>
               </div>
-              <p class="text-sm text-gray-500 mb-8" v-if="cittaSelezionata">A {{ cittaSelezionata }}</p>
+              <p class="text-sm text-gray-500 mb-8" v-if="geoSelezionata">In {{ geoSelezionata }}</p>
             </template>
             <button
               @click="showContactModal = true"
@@ -244,7 +244,9 @@ import ProntoMotoContactModal from '@/components/ProntoMotoContactModal.vue'
 
 interface Concessionario {
   _id?: string
-  citta: string
+  citta?: string
+  provincia?: string
+  comune?: string
   stato_consegna?: string
 }
 
@@ -291,7 +293,8 @@ const showImageModal = ref(false)
 const modalImageIndex = ref(0)
 const showContactModal = ref(false)
 const showTechSpecsModal = ref(false)
-const cittaSelezionata = ref<string | null>(null)
+/** Valore mostrato nel select (provincia o, in assenza, città — allineato alla lista home). */
+const geoSelezionata = ref<string>('')
 const forceModalClosed = ref(false)
 const modalReady = ref(false)
 
@@ -338,20 +341,42 @@ const tutteLeImmagini = computed(() => {
   return immagini
 })
 
-const tutteLeCitta = computed(() => {
+const labelGeoConcessionario = (x: Concessionario) => {
+  const p = (x.provincia || '').toString().trim()
+  const city = (x.citta || '').toString().trim()
+  return p || city
+}
+
+const locationMatchesFilter = (concessionario: Concessionario, filtro: string) => {
+  const q = (filtro || '').toString().trim().toLowerCase()
+  if (!q) return true
+  const citta = (concessionario.citta || '').toString().trim().toLowerCase()
+  const comune = (concessionario.comune || '').toString().trim().toLowerCase()
+  const provincia = (concessionario.provincia || '').toString().trim().toLowerCase()
+  return citta === q || comune === q || provincia === q
+    || citta.includes(q) || comune.includes(q) || provincia.includes(q)
+}
+
+const tutteLeProvince = computed(() => {
   const c = moto.value?.concessionari
   if (!c) return []
   const counts: Record<string, number> = {}
-  c.forEach(x => { counts[x.citta] = (counts[x.citta] || 0) + 1 })
-  return Object.entries(counts).map(([citta, count]) => ({ citta, count })).sort((a, b) => a.citta.localeCompare(b.citta))
+  c.forEach((x) => {
+    const label = labelGeoConcessionario(x)
+    if (!label) return
+    counts[label] = (counts[label] || 0) + 1
+  })
+  return Object.entries(counts)
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => a.label.localeCompare(b.label))
 })
 
 const concessionariFiltrati = computed(() => {
   const c = moto.value?.concessionari
   if (!c) return []
-  const citta = cittaSelezionata.value?.trim().toLowerCase()
-  if (!citta) return c
-  return c.filter(x => (x.citta || '').trim().toLowerCase() === citta)
+  const filtro = geoSelezionata.value?.trim()
+  if (!filtro) return c
+  return c.filter((x) => locationMatchesFilter(x, filtro))
 })
 
 const concessionariPronta = computed(() => concessionariFiltrati.value.filter(x => (x.stato_consegna || 'ordinabili') === 'in_pronta_consegna'))
@@ -360,14 +385,22 @@ const concessionariOrdinabili = computed(() => concessionariFiltrati.value.filte
 
 const modalImages = computed(() => tutteLeImmagini.value)
 
-const onCityChange = () => {
-  const q = { ...route.query }
-  if (cittaSelezionata.value) q.citta = cittaSelezionata.value
-  else delete q.citta
-  router.replace({ path: route.path, query: q })
+const onGeoChange = () => {
+  const q = { ...route.query } as Record<string, unknown>
+  if (geoSelezionata.value) q.provincia = geoSelezionata.value
+  else delete q.provincia
+  delete q.citta
+  router.replace({ path: route.path, query: q as any })
 }
 
-watch(() => route.query.citta, (v) => { cittaSelezionata.value = (v as string) || '' })
+watch(
+  () => [route.query.provincia, route.query.citta],
+  () => {
+    const v = ((route.query.provincia || route.query.citta) as string) || ''
+    geoSelezionata.value = v
+  },
+  { immediate: true }
+)
 
 watch(() => route.query.modal, (v) => { if (v === 'true') forceModalClosed.value = false }, { immediate: true })
 watch(isModal, (open) => { modalReady.value = open }, { immediate: true })
@@ -386,16 +419,33 @@ onMounted(async () => {
     const categoria = route.params.categoria as string
     const slug = route.params.slug as string
     const motoId = (route.query.id as string) || ''
-    let cittaFromStorage = ''
+    const fromQuery = ((route.query.provincia || route.query.citta) as string) || ''
+    let geoFromStorage = fromQuery.trim()
     try {
       const saved = sessionStorage.getItem('filters')
-      if (saved) cittaFromStorage = (JSON.parse(saved)?.citta || '').toString().trim()
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        const g = (parsed?.provincia || parsed?.citta || '').toString().trim()
+        if (g) geoFromStorage = geoFromStorage || g
+      }
     } catch {}
-    if (!cittaFromStorage) cittaFromStorage = localStorage.getItem('selectedCitta') || localStorage.getItem('selectedCity') || ''
+    if (!geoFromStorage) {
+      geoFromStorage =
+        localStorage.getItem('selectedProvincia')
+        || localStorage.getItem('selectedCitta')
+        || localStorage.getItem('selectedCity')
+        || ''
+    }
 
     const response = await $fetch('/api/motos/by-slug', {
       method: 'POST',
-      body: { categoria, slug, citta: cittaFromStorage, id: motoId || null },
+      body: {
+        categoria,
+        slug,
+        provincia: geoFromStorage || undefined,
+        citta: geoFromStorage || undefined,
+        id: motoId || null
+      },
       headers: { 'cache-control': 'no-cache' }
     })
 
@@ -406,7 +456,8 @@ onMounted(async () => {
     }
 
     moto.value = response
-    if (cittaFromStorage) cittaSelezionata.value = cittaFromStorage
+    if (fromQuery.trim()) geoSelezionata.value = fromQuery.trim()
+    else if (geoFromStorage) geoSelezionata.value = geoFromStorage
   } catch (e: any) {
     error.value = e?.data?.message || e?.message || 'Errore di rete'
     moto.value = null

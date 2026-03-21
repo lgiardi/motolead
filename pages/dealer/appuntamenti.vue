@@ -7,11 +7,7 @@
           <!-- Logo -->
           <div class="flex items-center">
             <NuxtLink to="/" class="flex items-center">
-              <img 
-                src="/logo_prontomoto_test.svg" 
-                alt="ProntoMoto Logo" 
-                class="h-8 w-auto"
-              />
+              <AppLogo />
             </NuxtLink>
           </div>
 
@@ -20,6 +16,7 @@
             <NuxtLink to="/dealer/dashboard" class="text-gray-500 hover:text-gray-700 text-sm">
               ← Torna alla Dashboard
             </NuxtLink>
+            <UserMenuDropdown />
           </div>
         </div>
       </div>

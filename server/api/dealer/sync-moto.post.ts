@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
     // Recupera il concessionario
     const { data: concessionario, error: dealerError } = await supabaseAdmin
       .from('concessionari')
-      .select('id, marchi_trattati')
+      .select('id, marche_ufficiali')
       .eq('user_id', user_id)
       .single()
 
@@ -36,8 +36,8 @@ export default defineEventHandler(async (event) => {
       }
     }
 
-    const marcheAttuali = Array.isArray(concessionario.marchi_trattati) 
-      ? concessionario.marchi_trattati 
+    const marcheAttuali = Array.isArray(concessionario.marche_ufficiali)
+      ? concessionario.marche_ufficiali
       : []
 
     console.log('📊 Marche attuali del concessionario:', marcheAttuali)

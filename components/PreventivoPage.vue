@@ -12,7 +12,7 @@
         </button>
 
         <NuxtLink to="/" class="shrink-0">
-          <img src="/logo_prontomoto_test.svg" alt="ProntoMoto" class="h-7">
+          <AppLogo />
         </NuxtLink>
 
       </div>

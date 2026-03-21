@@ -814,7 +814,7 @@ const filters = ref({
   marca: '',
   modello: '',
   allestimento: '',
-  citta: '' // Disabilitato perché già filtrato per concessionario
+  provincia: '' // Disabilitato in pratica: già filtrato per concessionario (serve per MotoFilters)
 })
 
 // Stats per filtri (solo dati del concessionario)
@@ -824,8 +824,7 @@ const statsMotos = ref({
   marche: [],
   modelli: [],
   allestimenti: [],
-  provincia: [],
-  citta: []
+  provincie: []
 })
 
 // Pagination
@@ -1091,8 +1090,7 @@ const calculateStats = () => {
     marche: Object.entries(marche).map(([name, count]) => ({ name, count })),
     modelli: Object.entries(modelli).map(([name, count]) => ({ name, count })),
     allestimenti: Object.entries(allestimenti).map(([name, count]) => ({ name, count })),
-    provincia: [], // Non necessario per questa pagina (filtro già per concessionario)
-    citta: [] // Non necessario per questa pagina
+    provincie: []
   }
 }
 
@@ -1103,7 +1101,7 @@ const resetFilters = () => {
     marca: '',
     modello: '',
     allestimento: '',
-    citta: ''
+    provincia: ''
   }
   currentPageMotos.value = 1
 }
@@ -1137,30 +1135,30 @@ const goToServizio = (servizio: any) => {
 // Load data
 onMounted(async () => {
   try {
-    // Ripristina la città selezionata dalla pagina precedente
+    // Ripristina la provincia selezionata dalla pagina precedente (solo per coerenza UI filtri)
     if (typeof window !== 'undefined') {
       try {
         const savedFilters = sessionStorage.getItem('filters')
         if (savedFilters) {
           const parsed = JSON.parse(savedFilters)
-          const savedCitta = (parsed?.citta || '').toString().trim()
-          if (savedCitta) {
-            filters.value.citta = savedCitta
+          const g = (parsed?.provincia || parsed?.citta || '').toString().trim()
+          if (g) {
+            filters.value.provincia = g
           }
         }
       } catch (e) {
-        console.error('Errore nel ripristino della città:', e)
+        console.error('Errore nel ripristino della provincia:', e)
       }
-      if (!filters.value.citta) {
-        const savedCitta = localStorage.getItem('selectedCitta')
-        if (savedCitta) {
-          filters.value.citta = savedCitta
+      if (!filters.value.provincia) {
+        const savedProv = localStorage.getItem('selectedProvincia')
+        if (savedProv) {
+          filters.value.provincia = savedProv
         }
       }
-      if (!filters.value.citta) {
-        const legacyProvincia = localStorage.getItem('selectedProvincia')
-        if (legacyProvincia) {
-          filters.value.citta = legacyProvincia
+      if (!filters.value.provincia) {
+        const savedCitta = localStorage.getItem('selectedCitta')
+        if (savedCitta) {
+          filters.value.provincia = savedCitta
         }
       }
     }

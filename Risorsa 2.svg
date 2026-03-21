@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Livello_2" data-name="Livello 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192.39 47.95">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #2b2a2a;
+        font-family: MuseoModerno-Bold, MuseoModerno;
+        font-size: 40.91px;
+        font-weight: 700;
+      }
+
+      .cls-2 {
+        fill: #6dc617;
+      }
+
+      .cls-3 {
+        letter-spacing: -.07em;
+      }
+
+      .cls-4 {
+        letter-spacing: -.07em;
+      }
+
+      .cls-5 {
+        letter-spacing: -.05em;
+      }
+    </style>
+  </defs>
+  <g id="Livello_1-2" data-name="Livello 1">
+    <text class="cls-1" transform="translate(0 34.78)"><tspan class="cls-5" x="0" y="0">M</tspan><tspan class="cls-3" x="43.29" y="0">o</tspan><tspan class="cls-4" x="65.91" y="0">t</tspan><tspan class="cls-5" x="80.68" y="0">olead</tspan></text>
+    <circle class="cls-2" cx="187.63" cy="30.51" r="4.76"/>
+  </g>
+</svg>

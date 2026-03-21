@@ -1,9 +1,6 @@
 <template>
   <div class="min-h-screen bg-gray-50">
-    <header class="bg-white shadow border-b border-gray-200 px-4 py-3 flex items-center justify-between">
-      <h1 class="text-xl font-bold text-gray-900">Area Superadmin</h1>
-      <NuxtLink to="/" class="text-sm text-gray-600 hover:text-gray-900">Torna al sito</NuxtLink>
-    </header>
+    <AppHeader variant="admin" />
 
     <main class="max-w-6xl mx-auto px-4 py-6">
       <!-- Tab -->
@@ -52,6 +49,11 @@ const activeTab = ref('marche')
 onMounted(async () => {
   const { data: { session } } = await supabase.auth.getSession()
   authToken.value = session?.access_token ?? null
+
+  // Aggiorna il token quando la sessione cambia (es. refresh automatico), così le chiamate API usano sempre un token valido
+  supabase.auth.onAuthStateChange((_event, session) => {
+    authToken.value = session?.access_token ?? null
+  })
 })
 
 </script>

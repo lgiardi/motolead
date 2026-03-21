@@ -1,7 +1,7 @@
 import { requireSuperadmin } from '~/server/utils/adminAuth'
 import { getSupabaseServiceClient } from '~/server/utils/supabase'
 
-// In fase di test non inviare mai mail alle email inserite; eventuali invii usare info@prontomoto.it
+// Nessuna mail inviata al concessionario (email_confirm: true). La password viene mostrata solo nel form admin.
 
 function generatePassword(length = 14) {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
@@ -15,6 +15,7 @@ export default defineEventHandler(async (event) => {
   const {
     nome,
     email,
+    password: passwordFromBody,
     citta,
     provincia,
     via,
@@ -31,11 +32,15 @@ export default defineEventHandler(async (event) => {
   if (!(nome && email)) {
     throw createError({ statusCode: 400, statusMessage: 'Nome e email obbligatori' })
   }
+  const passwordTrim = typeof passwordFromBody === 'string' ? passwordFromBody.trim() : ''
+  if (passwordTrim && passwordTrim.length < 6) {
+    throw createError({ statusCode: 400, statusMessage: 'La password deve avere almeno 6 caratteri' })
+  }
   const supabase = getSupabaseServiceClient()
   const emailTrim = String(email).trim()
 
-  // Crea account auth: nessuna mail inviata al concessionario (email_confirm: true = nessun invio)
-  const password = generatePassword()
+  // Crea account auth: usa password fornita o genera una casuale (nessuna mail inviata, email_confirm: true)
+  const password = passwordTrim || generatePassword()
   const { data: authUser, error: authError } = await supabase.auth.admin.createUser({
     email: emailTrim,
     password,
@@ -91,5 +96,5 @@ export default defineEventHandler(async (event) => {
     console.warn('Inserimento utenti per concessionario:', utentiError.message)
   }
 
-  return { ...data, generatedPassword: password }
+  return { ...data, generatedPassword: passwordTrim ? undefined : password }
 })

@@ -64,10 +64,14 @@
           {{ success }}
         </div>
 
+        <p v-if="!canSubmit && !error && !success" class="text-sm text-amber-600 text-center">
+          Se sei arrivato qui dal link nella email, attendi un attimo. Altrimenti usa «Password dimenticata?» dal login e apri il link ricevuto.
+        </p>
+
         <div>
           <button
             type="submit"
-            :disabled="loading || password !== confirmPassword || !isPasswordValid"
+            :disabled="loading || password !== confirmPassword || !isPasswordValid || !canSubmit"
             class="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-[#90c149] hover:bg-[#7aa83f] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#90c149] disabled:opacity-50"
           >
             <span v-if="loading">Aggiornamento...</span>
@@ -93,11 +97,48 @@ const confirmPassword = ref('')
 const loading = ref(false)
 const error = ref('')
 const success = ref('')
+const sessionRestored = ref(false)
+const canSubmit = ref(false)
 
 // Computed per validare la password
 const isPasswordValid = computed(() => {
-  return password.value.length >= 6 && 
+  return password.value.length >= 6 &&
          /(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(password.value)
+})
+
+// All'apertura della pagina (link dalla mail), Supabase mette access_token e refresh_token nell'hash.
+// Senza impostare la sessione da questi, updateUser() fallisce.
+onMounted(async () => {
+  const { supabase } = useSupabase()
+  const hash = typeof window !== 'undefined' ? window.location.hash : ''
+  if (hash) {
+    const params = new URLSearchParams(hash.replace(/^#/, ''))
+    const access_token = params.get('access_token')
+    const refresh_token = params.get('refresh_token')
+    const type = params.get('type')
+    if (type === 'recovery' && access_token && refresh_token) {
+      try {
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token,
+          refresh_token
+        })
+        if (sessionError) {
+          error.value = 'Link non valido o scaduto. Richiedi un nuovo link da "Password dimenticata?".'
+          return
+        }
+        sessionRestored.value = true
+        canSubmit.value = true
+        if (typeof window !== 'undefined' && window.history.replaceState) {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search)
+        }
+      } catch (e) {
+        error.value = e?.message || 'Errore nel ripristino del link. Richiedi un nuovo link.'
+      }
+      return
+    }
+  }
+  const { data: { session } } = await supabase.auth.getSession()
+  if (session) canSubmit.value = true
 })
 
 const handleResetPassword = async () => {

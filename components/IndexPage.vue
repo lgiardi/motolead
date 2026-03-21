@@ -2,13 +2,13 @@
   <div class="font-sans bg-prontoBg text-slate-900 antialiased min-h-screen flex flex-col">
     <!-- UTILITY BAR con logo - da lista.html -->
     <div class="w-full bg-slate-50 border-b border-slate-200 px-[1%]">
-      <div class="flex items-center justify-between h-10 text-[11px] text-slate-500">
+      <div class="flex items-center justify-between min-h-12 py-1 text-[11px] text-slate-500">
         <div class="flex items-center gap-4">
-          <NuxtLink to="/" aria-label="ProntoMoto Home">
-            <img src="/logo_prontomoto_test.svg" alt="ProntoMoto" class="h-7" onerror="this.style.display='none'">
+          <NuxtLink to="/" aria-label="Motodeep Home">
+            <AppLogo />
           </NuxtLink>
           <span class="text-slate-300">|</span>
-          <span>Il marketplace delle offerte irresistibili su moto e scooter</span>
+          <span>confronta offerte ufficiali su moto e scooter</span>
         </div>
         <div class="flex items-center gap-4">
           <NuxtLink to="/moto/usato/privati" class="hover:text-slate-900 hover:underline transition">Per i privati</NuxtLink>
@@ -17,8 +17,13 @@
           <NuxtLink to="/chi-siamo" class="hover:text-slate-900 hover:underline transition">Chi siamo</NuxtLink>
           <NuxtLink to="/contatti" class="hover:text-slate-900 hover:underline transition">Aiuto e contatti</NuxtLink>
           <span class="text-slate-300">|</span>
-          <NuxtLink to="/auth/login" class="hover:text-slate-900 hover:underline transition">Accedi</NuxtLink>
-          <NuxtLink to="/auth/register" class="font-semibold text-slate-700 hover:text-slate-900 hover:underline transition">Registrati</NuxtLink>
+          <!-- Loggato: stesso menu a comparsa di tutte le pagine -->
+          <UserMenuDropdown v-if="headerUser" variant="compact" dropdown-align="right" />
+          <!-- Non loggato: Accedi e Registrati -->
+          <template v-else>
+            <NuxtLink to="/auth/login" class="hover:text-slate-900 hover:underline transition">Accedi</NuxtLink>
+            <NuxtLink to="/auth/register" class="font-semibold text-slate-700 hover:text-slate-900 hover:underline transition">Registrati</NuxtLink>
+          </template>
         </div>
       </div>
       <!-- Riga stepper funnel -->
@@ -130,15 +135,15 @@
         <div class="flex flex-col shrink-0">
           <p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 px-1">Dove la vuoi?</p>
           <div class="flex items-stretch h-12 bg-slate-50 border-2 border-slate-200 rounded-2xl shadow-sm transition-all">
-            <div class="relative flex flex-col justify-center px-4 w-[148px] hover:bg-slate-100 rounded-l-2xl transition-colors cursor-pointer" @click="toggleDd('citta')">
-              <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-0.5">Città</span>
+            <div class="relative flex flex-col justify-center px-4 w-[148px] hover:bg-slate-100 rounded-l-2xl transition-colors cursor-pointer" @click="toggleDd('provincia')">
+              <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-0.5">Provincia</span>
               <div class="flex items-center justify-between gap-1">
-                <span :class="['text-sm font-semibold truncate', filters.citta ? 'text-slate-800' : 'text-slate-400']">{{ filters.citta || 'Quale città?' }}</span>
-                <svg class="w-3 h-3 text-slate-400 shrink-0 transition-transform duration-200" :class="{ 'rotate-180': openDd === 'citta' }" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                <span :class="['text-sm font-semibold truncate', filters.provincia ? 'text-slate-800' : 'text-slate-400']">{{ filters.provincia || 'Quale provincia?' }}</span>
+                <svg class="w-3 h-3 text-slate-400 shrink-0 transition-transform duration-200" :class="{ 'rotate-180': openDd === 'provincia' }" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
               </div>
-              <div v-show="openDd === 'citta'" class="absolute top-[calc(100%+6px)] right-0 bg-white border border-slate-200 rounded-xl shadow-xl z-[200] min-w-[180px] py-1.5 max-h-60 overflow-y-auto">
-                <div class="px-4 py-2.5 text-[13px] font-medium cursor-pointer rounded-lg mx-1 hover:bg-slate-50" :class="!filters.citta ? 'bg-[rgba(138,191,68,0.12)] text-prontoVerde font-semibold' : 'text-slate-700'" @click.stop="pickDd('citta', '')">Tutte le città</div>
-                <div v-for="cit in stats.citta" :key="cit.name" class="px-4 py-2.5 text-[13px] font-medium cursor-pointer rounded-lg mx-1 hover:bg-slate-50" :class="filters.citta === cit.name ? 'bg-[rgba(138,191,68,0.12)] text-prontoVerde font-semibold' : 'text-slate-700'" @click.stop="pickDd('citta', cit.name)">{{ cit.name }}</div>
+              <div v-show="openDd === 'provincia'" class="absolute top-[calc(100%+6px)] right-0 bg-white border border-slate-200 rounded-xl shadow-xl z-[200] min-w-[180px] py-1.5 max-h-60 overflow-y-auto">
+                <div class="px-4 py-2.5 text-[13px] font-medium cursor-pointer rounded-lg mx-1 hover:bg-slate-50" :class="!filters.provincia ? 'bg-[rgba(138,191,68,0.12)] text-prontoVerde font-semibold' : 'text-slate-700'" @click.stop="pickDd('provincia', '')">Tutta Italia</div>
+                <div v-for="cit in stats.provincie" :key="cit.name" class="px-4 py-2.5 text-[13px] font-medium cursor-pointer rounded-lg mx-1 hover:bg-slate-50" :class="filters.provincia === cit.name ? 'bg-[rgba(138,191,68,0.12)] text-prontoVerde font-semibold' : 'text-slate-700'" @click.stop="pickDd('provincia', cit.name)">{{ cit.name }}</div>
               </div>
             </div>
           </div>
@@ -171,7 +176,7 @@
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
           <h1 class="font-app text-base font-extrabold text-slate-900 tracking-tight">{{ titoloSeo }}</h1>
           <span class="text-[11px] text-slate-400">—</span>
-          <span class="text-sm font-bold text-prontoVerde">{{ totalMotos ?? 0 }} modelli</span>
+          <span class="text-sm font-bold text-prontoVerde">{{ modelliLabel }}</span>
           <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900 text-white">Nuovo</span>
           <span v-for="chip in activeFilterChips" :key="chip.key" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[rgba(138,191,68,0.12)] text-[#5a8a1a] border border-[rgba(138,191,68,0.3)]">
             {{ chip.label }}
@@ -278,16 +283,16 @@
               :key="moto._id || moto.id"
               :moto="moto"
               :card-image="getCardImage(moto)"
-              :citta-label="cittaSelezionata || 'Italia'"
+              :citta-label="provinciaSelezionata || 'Italia'"
               :offerte-in-citta="(cardDataByMotoId[getMotoKey(moto)] || {}).offerte ?? (moto.concessionari?.length || 0)"
               :ufficiali="(cardDataByMotoId[getMotoKey(moto)] || {}).ufficiali ?? 0"
               :multimarca="(cardDataByMotoId[getMotoKey(moto)] || {}).multimarca ?? 0"
               :prezzo-label="moto.prezzo ? `€ ${Number(moto.prezzo).toLocaleString()}` : 'Prezzo su richiesta'"
               :rata-mensile="rataMensile(moto)"
               :stock="(cardDataByMotoId[getMotoKey(moto)] || {}).stock || { pronta: 0, ordinabili: 0, inArrivo: 0 }"
-              :promozioni="{ km0: 0, extraSconto: 0, immatricolazione: 0, accessori: 0 }"
-              :servizi="{ permuta: moto.concessionari?.length || 0, contovendita: 0, finanziamento: moto.concessionari?.length || 0 }"
-              :colori="moto.colori || []"
+              :promozioni="(cardDataByMotoId[getMotoKey(moto)] || {}).promozioni || { km0: 0, extraSconto: 0, immatricolazione: 0, accessori: 0 }"
+              :servizi="(cardDataByMotoId[getMotoKey(moto)] || {}).servizi || { permuta: 0, contovendita: 0, finanziamento: 0 }"
+              :colori="(cardDataByMotoId[getMotoKey(moto)] || {}).colori || []"
               @open="goToMoto"
             />
           </div>
@@ -361,7 +366,7 @@
           </div>
         </div>
         <div class="border-t border-slate-200 pt-8 mt-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-          <img src="/logo_prontomoto_test.svg" alt="ProntoMoto" class="h-7" onerror="this.style.display='none'">
+          <AppLogo />
           <p class="text-slate-900 text-[12px] max-w-2xl leading-relaxed">
             ProntoMoto non è un concessionario, ma un servizio indipendente di confronto offerte per moto nuove e usate tra rivenditori e concessionari.
           </p>
@@ -375,6 +380,9 @@
 import { ref, computed, onMounted, watch, nextTick, onBeforeUnmount } from 'vue'
 import ListaCard from '@/components/ListaCard.vue'
 import { createMotoUrl } from '@/utils/category-slug'
+
+// Utility bar: stesso componente menu utente usato ovunque
+const headerUser = useSupabaseUser()
 
 const openDd = ref(null)
 
@@ -421,9 +429,15 @@ const titoloSeo = computed(() => {
   if (filters.value.marca) parti.push(filters.value.marca)
   if (filters.value.modello) parti.push(filters.value.modello)
   if (filters.value.categoria && !filters.value.marca) parti.splice(1, 0, filters.value.categoria)
-  if (filters.value.citta) parti.push(`a ${filters.value.citta}`)
+  if (filters.value.provincia) parti.push(`in ${filters.value.provincia}`)
   else parti.push('in Italia')
   return parti.join(' ')
+})
+
+const modelliLabel = computed(() => {
+  const n = Number(totalMotos.value ?? 0)
+  if (n === 1) return '1 modello'
+  return `${n} modelli`
 })
 
 // Mantenuti per compatibilità con eventuali altri usi
@@ -435,7 +449,7 @@ const titoloH1 = computed(() => {
 })
 
 const sottotitoloH1 = computed(() => {
-  if (filters.value.citta) return `a ${filters.value.citta}`
+  if (filters.value.provincia) return `in ${filters.value.provincia}`
   return 'in Italia'
 })
 
@@ -443,27 +457,128 @@ const activeFilterChips = computed(() => {
   const chips = []
   if (filters.value.categoria) chips.push({ key: 'categoria', label: filters.value.categoria })
   if (filters.value.cilindrata) chips.push({ key: 'cilindrata', label: formatCilindrata(filters.value.cilindrata) })
-  if (filters.value.citta) chips.push({ key: 'citta', label: filters.value.citta })
+  if (filters.value.provincia) chips.push({ key: 'provincia', label: filters.value.provincia })
   if (filters.value.marca) chips.push({ key: 'marca', label: filters.value.marca })
   if (filters.value.modello) chips.push({ key: 'modello', label: filters.value.modello })
   if (filters.value.allestimento) chips.push({ key: 'allestimento', label: filters.value.allestimento })
   return chips
 })
 
+const locationMatchesFilter = (concessionario, filtro) => {
+  const q = (filtro || '').toString().trim().toLowerCase()
+  if (!q) return true
+  const citta = (concessionario.citta || '').toString().trim().toLowerCase()
+  const comune = (concessionario.comune || '').toString().trim().toLowerCase()
+  const provincia = (concessionario.provincia || '').toString().trim().toLowerCase()
+  return citta === q || comune === q || provincia === q
+    || citta.includes(q) || comune.includes(q) || provincia.includes(q)
+}
+
+/** Coerente con la scheda moto ([slug]__.vue): null/vuoto = su ordinazione (ordinabili). */
+const isStatoOrdinabili = (stato) => {
+  const s = (stato == null ? '' : String(stato)).trim()
+  return !s || s === 'ordinabili'
+}
+
+const parsePromoObj = (p) => {
+  if (!p) return {}
+  if (typeof p === 'string') {
+    try {
+      return JSON.parse(p)
+    } catch {
+      return {}
+    }
+  }
+  return typeof p === 'object' ? p : {}
+}
+
+const dealerColoriNomi = (d) => {
+  const out = new Set()
+  if (Array.isArray(d.colori)) {
+    d.colori.forEach((c) => {
+      if (typeof c === 'string' && c.trim()) out.add(c.trim())
+    })
+  }
+  if (d.colore) {
+    if (typeof d.colore === 'string') {
+      try {
+        const j = JSON.parse(d.colore)
+        if (Array.isArray(j)) {
+          j.forEach((x) => {
+            const n = typeof x === 'string' ? x : (x?.nome || x?.name)
+            if (n) out.add(String(n).trim())
+          })
+        } else {
+          out.add(d.colore.trim())
+        }
+      } catch {
+        out.add(d.colore.trim())
+      }
+    }
+  }
+  return [...out]
+}
+
+const hasFinanziamentoRow = (d) => {
+  const o = d.offerte_finanziamento
+  if (!o) return false
+  if (typeof o === 'string') {
+    try {
+      return hasFinanziamentoRow({ offerte_finanziamento: JSON.parse(o) })
+    } catch {
+      return false
+    }
+  }
+  if (typeof o !== 'object') return false
+  const vals = Object.values(o)
+  return vals.some((v) => v === true || v === 'true' || (v && typeof v === 'object' && Object.keys(v).length > 0))
+}
+
+/** Promozioni / colori / finanziamento dalla riga moto_concessionari (come modifica-moto). */
+const aggregateCardInsights = (moto, zona) => {
+  const all = moto.concessionari || []
+  const inZona = zona ? all.filter((c) => locationMatchesFilter(c, zona)) : all
+  const prezzoListino = moto.prezzo != null ? Number(moto.prezzo) : 0
+  let km0 = 0
+  let extraSconto = 0
+  let immatricolazione = 0
+  let accessori = 0
+  let finanziamento = 0
+  const coloriSet = new Set()
+  for (const d of inZona) {
+    if (d.km_zero === true || d.km_zero === 'true') km0++
+    const p = parsePromoObj(d.promozioni)
+    if (p.messaSuStrada === true || p.messaSuStrada === 'true') immatricolazione++
+    const extraPromo = [p.bollaInclusa, p.garanziaEstesa, p.primaRevisione, p.assicurazioneScontata].some(
+      (v) => v === true || v === 'true'
+    )
+    if (extraPromo) accessori++
+    const ps = d.prezzo_speciale != null ? Number(d.prezzo_speciale) : NaN
+    if (prezzoListino > 0 && Number.isFinite(ps) && ps < prezzoListino) extraSconto++
+    if (hasFinanziamentoRow(d)) finanziamento++
+    dealerColoriNomi(d).forEach((c) => coloriSet.add(c))
+  }
+  return {
+    promozioni: { km0, extraSconto, immatricolazione, accessori },
+    servizi: { permuta: 0, contovendita: 0, finanziamento },
+    colori: [...coloriSet].sort((a, b) => a.localeCompare(b, 'it'))
+  }
+}
+
 const getUfficiali = (moto) => {
   if (!moto.concessionari) return 0
-  const inCitta = filters.value.citta
-    ? moto.concessionari.filter(c => (c.citta || '').toLowerCase() === filters.value.citta.toLowerCase())
+  const inZona = filters.value.provincia
+    ? moto.concessionari.filter(c => locationMatchesFilter(c, filters.value.provincia))
     : moto.concessionari
-  return inCitta.filter(c => (c.tipo_concessionario || '').toLowerCase().includes('ufficial')).length
+  return inZona.filter(c => (c.tipo_concessionario || '').toLowerCase().includes('ufficial')).length
 }
 
 const getMultimarca = (moto) => {
   if (!moto.concessionari) return 0
-  const inCitta = filters.value.citta
-    ? moto.concessionari.filter(c => (c.citta || '').toLowerCase() === filters.value.citta.toLowerCase())
+  const inZona = filters.value.provincia
+    ? moto.concessionari.filter(c => locationMatchesFilter(c, filters.value.provincia))
     : moto.concessionari
-  return inCitta.filter(c => !(c.tipo_concessionario || '').toLowerCase().includes('ufficial')).length
+  return inZona.filter(c => !(c.tipo_concessionario || '').toLowerCase().includes('ufficial')).length
 }
 
 const rataMensile = (moto) => {
@@ -554,10 +669,10 @@ const filters = ref({
   marca: '',
   modello: '',
   allestimento: '',
-  citta: ''
+  provincia: ''
 })
 
-const allowedFilters = ['categoria', 'cilindrata', 'marca', 'modello', 'allestimento', 'citta']
+const allowedFilters = ['categoria', 'cilindrata', 'marca', 'modello', 'allestimento', 'provincia']
 
 // Wizard modal ricerca guidata
 const showWizard = ref(false)
@@ -568,7 +683,7 @@ const openWizard = () => {
   filters.value.categoria = ''
   filters.value.cilindrata = ''
   filters.value.marca = ''
-  filters.value.citta = ''
+  filters.value.provincia = ''
   filters.value.modello = ''
   filters.value.allestimento = ''
   currentPage.value = 1
@@ -583,7 +698,7 @@ const onWizardApply = (selected) => {
   filters.value.categoria = selected.categoria || ''
   filters.value.cilindrata = selected.cilindrata || ''
   filters.value.marca = selected.marca || ''
-  filters.value.citta = selected.citta || ''
+  filters.value.provincia = selected.provincia || selected.citta || ''
   filters.value.modello = ''
   filters.value.allestimento = ''
   currentPage.value = 1
@@ -664,6 +779,10 @@ onMounted(async () => {
           }
         }
       }
+      if (!cleanParsed.provincia && parsed.citta) {
+        const t = String(parsed.citta).trim()
+        if (t) cleanParsed.provincia = t
+      }
       // Ripristina solo i filtri validi
       filters.value = { ...filters.value, ...cleanParsed }
       // Sovrascrivi i filtri salvati per rimuovere chiavi sporche
@@ -674,13 +793,12 @@ onMounted(async () => {
   }
   
   // Fallback: carica solo la città dal localStorage (per compatibilità)
-  const savedCitta = localStorage.getItem('selectedCitta')
-  if (savedCitta && !filters.value.citta) {
-    filters.value.citta = savedCitta
-  }
-  const legacyProvincia = localStorage.getItem('selectedProvincia')
-  if (legacyProvincia && !filters.value.citta) {
-    filters.value.citta = legacyProvincia
+  const savedProvincia = localStorage.getItem('selectedProvincia')
+  const legacyCitta = localStorage.getItem('selectedCitta')
+  if (savedProvincia && !filters.value.provincia) {
+    filters.value.provincia = savedProvincia
+  } else if (legacyCitta && !filters.value.provincia) {
+    filters.value.provincia = legacyCitta
   }
   
   if (Array.isArray(motos.value) && motos.value.length > 0) {
@@ -696,14 +814,8 @@ onMounted(async () => {
     ])
   }
 
-  // Apri wizard automaticamente al primo accesso (nessun filtro attivo, non ritorno da modal)
-  if (!returnFromModal) {
-    const hasActiveFilter = allowedFilters.some(k => filters.value[k] && filters.value[k] !== '')
-    if (!hasActiveFilter) {
-      setTimeout(() => { openWizard() }, 400)
-    }
-  }
-  
+  // Ricerca guidata: si apre solo dal pulsante "Ricerca moto guidata" (openWizard), non all'ingresso.
+
   // Ripristina la posizione di scroll DOPO che i dati sono caricati
   await nextTick()
   
@@ -774,7 +886,7 @@ const stats = useState('homeStats', () => ({
   marche: [],
   modelli: [],
   allestimenti: [],
-  citta: []
+  provincie: []
 }))
 
 // Stato loading per le statistiche
@@ -782,17 +894,16 @@ const loadingStats = ref(false)
 
 
 // Computed
-const cittaSelezionata = computed(() => {
-  return filters.value.citta
+const provinciaSelezionata = computed(() => {
+  return filters.value.provincia
 })
 
-// Sincronizza la città selezionata in localStorage
-watch(() => filters.value.citta, (val) => {
+watch(() => filters.value.provincia, (val) => {
   const trimmed = (val || '').toString().trim()
   if (trimmed) {
-    localStorage.setItem('selectedCitta', trimmed)
+    localStorage.setItem('selectedProvincia', trimmed)
   } else {
-    localStorage.removeItem('selectedCitta')
+    localStorage.removeItem('selectedProvincia')
   }
 })
 
@@ -876,17 +987,21 @@ const paginatedMotos = computed(() => {
 
 // Precomputa dati card (evita ricalcoli per ogni moto ad ogni render)
 const cardDataByMotoId = computed(() => {
-  const citta = cittaSelezionata.value || null
+  const zona = provinciaSelezionata.value || null
   const map = {}
   for (const moto of paginatedMotos.value) {
     const id = String(moto?._id || moto?.id || '')
     if (!id) continue
-    const offerte = citta ? getConcessionariInCitta(moto, citta) : (moto.concessionari?.length || 0)
+    const offerte = zona ? getConcessionariInCitta(moto, zona) : (moto.concessionari?.length || 0)
+    const insights = aggregateCardInsights(moto, zona)
     map[id] = {
       offerte,
       ufficiali: getUfficiali(moto),
       multimarca: getMultimarca(moto),
-      stock: getStatiConsegnaInCitta(moto, citta)
+      stock: getStatiConsegnaInCitta(moto, zona),
+      promozioni: insights.promozioni,
+      servizi: insights.servizi,
+      colori: insights.colori
     }
   }
   return map
@@ -1001,10 +1116,10 @@ const goToMoto = async (moto) => {
   }
   
   // Salva anche la città selezionata nel localStorage (per compatibilità)
-  if (filters.value.citta) {
-    localStorage.setItem('selectedCitta', filters.value.citta)
+  if (filters.value.provincia) {
+    localStorage.setItem('selectedProvincia', filters.value.provincia)
   } else {
-    localStorage.removeItem('selectedCitta')
+    localStorage.removeItem('selectedProvincia')
   }
 
   // Naviga alla pagina moto con modal aperto (?modal=true)
@@ -1028,19 +1143,23 @@ const goToMoto = async (moto) => {
 
 const getConcessionariInCitta = (moto, citta) => {
   if (!moto.concessionari) return 0
-  return moto.concessionari.filter(concessionario => 
-    (concessionario.citta || '').toLowerCase() === citta.toLowerCase()
+  return moto.concessionari.filter(concessionario =>
+    locationMatchesFilter(concessionario, citta)
   ).length
 }
 
 const getStatiConsegnaInCitta = (moto, citta) => {
   if (!moto.concessionari) return { pronta: 0, ordinabili: 0, inArrivo: 0 }
   const inCitta = citta
-    ? moto.concessionari.filter(c => (c.citta || '').toLowerCase() === citta.toLowerCase())
+    ? moto.concessionari.filter(c => locationMatchesFilter(c, citta))
     : moto.concessionari
   return {
     pronta: inCitta.filter(c => c.stato_consegna === 'in_pronta_consegna').length,
-    ordinabili: inCitta.filter(c => c.stato_consegna === 'ordinabili').length,
+    // Su ordinazione: stato ordinabili oppure offerta non attiva (anche se lo stato è valorizzato diversamente in legacy)
+    ordinabili: inCitta.filter((c) => {
+      if (c.offerta_attiva === false) return true
+      return isStatoOrdinabili(c.stato_consegna)
+    }).length,
     inArrivo: inCitta.filter(c => c.stato_consegna === 'in_arrivo').length
   }
 }
@@ -1052,7 +1171,7 @@ const getStatiConsegnaInCitta = (moto, citta) => {
     marca: '',
     modello: '',
     allestimento: '',
-    citta: ''
+    provincia: ''
   }
   currentPage.value = 1
   // Quando si resettano i filtri, ricarica moto pagina 1 e statistiche
@@ -1206,7 +1325,7 @@ const loadStatsInternal = async () => {
         marche: Array.isArray(res.marche) ? res.marche : [],
         modelli: Array.isArray(res.modelli) ? res.modelli : [],
         allestimenti: Array.isArray(res.allestimenti) ? res.allestimenti : [],
-        citta: Array.isArray(res.citta) ? res.citta : []
+        provincie: Array.isArray(res.provincie) ? res.provincie : []
       }
     }
   } catch (error) {
@@ -1232,9 +1351,8 @@ watch(filters, async (newFilters, oldFilters) => {
   if (isRestoringFromModal.value) {
     return
   }
-  // Rileva se solo la città è cambiata
-  const onlyCittaChanged = 
-    newFilters.citta !== oldFilters.citta &&
+  const onlyProvinciaChanged =
+    newFilters.provincia !== oldFilters.provincia &&
     newFilters.categoria === oldFilters.categoria &&
     newFilters.cilindrata === oldFilters.cilindrata &&
     newFilters.marca === oldFilters.marca &&
@@ -1248,8 +1366,7 @@ watch(filters, async (newFilters, oldFilters) => {
   currentPage.value = 1
   
   // Aggiorna sempre le statistiche
-  if (onlyCittaChanged) {
-    // Priorità alle statistiche quando cambia solo città
+  if (onlyProvinciaChanged) {
     await loadStats(false, true)
   } else {
     // Aggiorna statistiche per altri cambi

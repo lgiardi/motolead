@@ -47,7 +47,7 @@ export default defineEventHandler(async (event) => {
     // Recupera info base del concessionario
     const { data: concessionario, error } = await supabase
       .from('concessionari')
-      .select('id, nome, citta, provincia, via, telefono, email, status, marchi_trattati')
+      .select('id, nome, citta, provincia, via, telefono, email, status, marche_ufficiali')
       .eq('id', concessionarioId)
       .single()
 
@@ -122,8 +122,8 @@ export default defineEventHandler(async (event) => {
       const key = normalizeText(row?.marca)
       if (key) marcheMap.set(key, row)
     })
-    const marchiTrattati = Array.isArray(concessionario.marchi_trattati)
-      ? concessionario.marchi_trattati
+    const marchiTrattati = Array.isArray(concessionario.marche_ufficiali)
+      ? concessionario.marche_ufficiali
       : []
     const marchiLoghi = marchiTrattati
       .map((marca: string) => {

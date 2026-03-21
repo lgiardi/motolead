@@ -48,6 +48,7 @@ docs/
 migrations/
 data/imports/
 
+MVP_PRONTOMOTO
 # Cartella immagini scaricate (non necessaria per il progetto)
 downloaded-images/
 

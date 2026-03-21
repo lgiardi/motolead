@@ -62,8 +62,60 @@
             </div>
           </div>
 
+          <!-- Indirizzo da cache Google -->
+          <div class="rounded-lg border border-dashed border-[#90c149]/70 bg-[#90c149]/5 p-4 space-y-2">
+            <p class="text-sm font-medium text-gray-800">Precompila da cache Google (solo indirizzo)</p>
+            <p class="text-xs text-gray-600">Ricerca in <code class="bg-white px-1 rounded text-[11px]">google_places_cache</code>. «Applica» aggiorna subito via, CAP, comune, provincia e regione sul tuo profilo.</p>
+            <div class="flex flex-wrap gap-2 items-end">
+              <div class="flex-1 min-w-[160px]">
+                <label class="block text-xs font-medium text-gray-600">Cerca (nome attività)</label>
+                <input
+                  v-model="autofillQ"
+                  type="text"
+                  class="mt-0.5 block w-full border-gray-300 rounded-md shadow-sm focus:ring-[#90c149] focus:border-[#90c149] px-2 py-1.5 text-sm"
+                  placeholder="es. nome su Google"
+                  @keydown.enter.prevent="runAutofillSearch"
+                />
+              </div>
+              <div class="w-36">
+                <label class="block text-xs font-medium text-gray-600">Città (opz.)</label>
+                <input
+                  v-model="autofillCitta"
+                  type="text"
+                  class="mt-0.5 block w-full border-gray-300 rounded-md shadow-sm focus:ring-[#90c149] focus:border-[#90c149] px-2 py-1.5 text-sm"
+                  placeholder="filtro"
+                />
+              </div>
+              <button
+                type="button"
+                class="px-3 py-1.5 bg-white border border-gray-300 rounded-md text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
+                :disabled="autofillLoading || !user"
+                @click="runAutofillSearch"
+              >
+                {{ autofillLoading ? '…' : 'Cerca' }}
+              </button>
+            </div>
+            <p v-if="autofillError" class="text-xs text-red-600">{{ autofillError }}</p>
+            <ul v-if="autofillResults.length" class="max-h-40 overflow-y-auto divide-y divide-gray-200 border border-gray-200 rounded-md bg-white text-sm">
+              <li v-for="r in autofillResults" :key="r.cache_id" class="px-2 py-2 flex justify-between gap-2 items-start">
+                <div class="min-w-0">
+                  <div class="font-medium text-gray-900 truncate">{{ r.label }}</div>
+                  <div class="text-xs text-gray-500">{{ r.subtitle }}</div>
+                </div>
+                <button
+                  type="button"
+                  class="shrink-0 text-[#90c149] text-xs font-semibold hover:underline disabled:opacity-50"
+                  :disabled="autofillApplyLoading || !user"
+                  @click="applyAutofillFromCache(r)"
+                >
+                  Applica
+                </button>
+              </li>
+            </ul>
+          </div>
+
           <!-- Indirizzo -->
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <div>
               <label for="via" class="block text-sm font-medium text-gray-700">Via/Indirizzo</label>
               <input
@@ -80,6 +132,17 @@
                 id="citta"
                 v-model="form.citta"
                 type="text"
+                class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-[#90c149] focus:border-[#90c149] sm:text-sm"
+              />
+            </div>
+
+            <div>
+              <label for="cap" class="block text-sm font-medium text-gray-700">CAP</label>
+              <input
+                id="cap"
+                v-model="form.cap"
+                type="text"
+                maxlength="10"
                 class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-[#90c149] focus:border-[#90c149] sm:text-sm"
               />
             </div>
@@ -318,6 +381,13 @@ const dealerData = ref(null)
 const loading = ref(false)
 const message = ref(null)
 
+const autofillQ = ref('')
+const autofillCitta = ref('')
+const autofillResults = ref([])
+const autofillLoading = ref(false)
+const autofillApplyLoading = ref(false)
+const autofillError = ref('')
+
 // Form data
 const form = ref({
   nome: '',
@@ -325,6 +395,7 @@ const form = ref({
   telefono: '',
   via: '',
   citta: '',
+  cap: '',
   provincia: '',
   regione: '',
   partita_iva: '',
@@ -399,6 +470,7 @@ const loadDealerData = async () => {
       telefono: data.telefono || '',
       via: data.via || '',
       citta: data.citta || '',
+      cap: data.cap || '',
       provincia: data.provincia || '',
       regione: data.regione || '',
       partita_iva: data.partita_iva || '',
@@ -412,7 +484,10 @@ const loadDealerData = async () => {
       instagram: data.instagram || '',
       youtube: data.youtube || '',
       video_presentazione: data.video_presentazione || '',
-      marchi_trattati: Array.isArray(data.marchi_trattati) ? data.marchi_trattati : [],
+      // Admin e API salvano su marche_ufficiali; marchi_trattati è solo legacy in form
+      marchi_trattati: Array.isArray(data.marche_ufficiali) && data.marche_ufficiali.length
+        ? [...data.marche_ufficiali]
+        : (Array.isArray(data.marchi_trattati) ? data.marchi_trattati : []),
       servizi: Array.isArray(data.servizi) ? data.servizi : [],
       subscription_plan: data.subscription_plan || 'basic',
       subscription_status: data.subscription_status || 'inactive'
@@ -424,6 +499,57 @@ const loadDealerData = async () => {
       type: 'error',
       text: 'Errore nel caricamento dei dati'
     }
+  }
+}
+
+const runAutofillSearch = async () => {
+  if (!user.value?.id) return
+  autofillError.value = ''
+  autofillLoading.value = true
+  try {
+    const res = await $fetch('/api/dealer/places-autofill/search', {
+      method: 'POST',
+      body: {
+        user_id: user.value.id,
+        q: autofillQ.value,
+        citta: autofillCitta.value || undefined
+      }
+    })
+    autofillResults.value = res.results || []
+    if (res.message && autofillResults.value.length === 0) {
+      autofillError.value = res.message
+    }
+  } catch (e) {
+    autofillResults.value = []
+    autofillError.value = e?.data?.statusMessage || e?.message || 'Errore ricerca'
+  } finally {
+    autofillLoading.value = false
+  }
+}
+
+const applyAutofillFromCache = async (row) => {
+  if (!user.value?.id) return
+  autofillError.value = ''
+  autofillApplyLoading.value = true
+  try {
+    const res = await $fetch('/api/dealer/places-autofill/apply', {
+      method: 'POST',
+      body: { user_id: user.value.id, cache_id: row.cache_id }
+    })
+    const d = res.data || res.geo
+    if (d) {
+      form.value.via = d.via || ''
+      form.value.cap = d.cap || ''
+      form.value.citta = d.citta || ''
+      form.value.provincia = d.provincia || ''
+      form.value.regione = d.regione || ''
+    }
+    message.value = { type: 'success', text: 'Indirizzo aggiornato dalla cache.' }
+    setTimeout(() => { message.value = null }, 5000)
+  } catch (e) {
+    autofillError.value = e?.data?.statusMessage || e?.message || 'Errore applicazione'
+  } finally {
+    autofillApplyLoading.value = false
   }
 }
 
@@ -442,6 +568,7 @@ const updateDealerData = async () => {
       telefono: form.value.telefono || null,
       via: form.value.via || null,
       citta: form.value.citta || null,
+      cap: form.value.cap || null,
       provincia: form.value.provincia || null,
       regione: form.value.regione || null,
       partita_iva: form.value.partita_iva || null,

@@ -1,7 +1,19 @@
 import { getQuery } from 'h3'
-import { getSupabaseClient } from '~/server/utils/supabase'
+import { getSupabaseClient, getSupabaseServiceClient } from '~/server/utils/supabase'
+import { jsonbMarcheList, rowTrattaMarca } from '~/server/utils/concessionariPerMarcaAttivi'
+
+/** Filtro geografico concessionari per `.or()` PostgREST (allineato a /api/motos). */
+function buildConcessionariGeoOrString (likePattern: string, rawInput: string): string {
+  const parts = [`citta.ilike.${likePattern}`, `provincia.ilike.${likePattern}`]
+  const sigla = rawInput.replace(/\s/g, '').toUpperCase()
+  if (sigla.length === 2 && /^[A-Z]{2}$/.test(sigla)) {
+    parts.push(`provincia.eq.${sigla}`)
+  }
+  return parts.join(',')
+}
 
 const supabase = getSupabaseClient()
+const supabaseService = getSupabaseServiceClient()
 
 export default defineEventHandler(async (event) => {
   try {
@@ -12,7 +24,8 @@ export default defineEventHandler(async (event) => {
       marca: (query.marca as string) || '',
       modello: (query.modello as string) || '',
       allestimento: (query.allestimento as string) || '',
-      citta: (query.citta as string) || ''
+      /** Filtro geografico: preferisci `provincia`; `citta` resta alias legacy (URL/query vecchie). */
+      provincia: ((query.provincia as string) || (query.citta as string) || '').toString().trim()
     }
 
     const normalizeLocationKey = (value: any) => (value || '').toString().trim().toLowerCase()
@@ -59,23 +72,27 @@ export default defineEventHandler(async (event) => {
       return bucketize(cc)
     }
 
-    const hasCittaFilter = !!(filters.citta && filters.citta.trim())
+    const hasProvinciaFilter = !!filters.provincia
 
     // Carica le moto necessarie per calcolare i filtri
     let motos: any[] = []
-    if (hasCittaFilter) {
-      const cittaFiltro = filters.citta.trim()
+    if (hasProvinciaFilter) {
+      const locFiltro = filters.provincia
       let cityMotoIds: string[] | null = null
-      const { data: concForCity, error: concCityError } = await supabase
+      // Coerente con /api/motos: filtro su città/provincia concessionario.
+      const esc = locFiltro.replace(/\\/g, '\\\\').replace(/%/g, '\\%')
+      const likePattern = `%${esc}%`
+      const geoOr = buildConcessionariGeoOrString(likePattern, locFiltro)
+      const { data: concForCity, error: concCityError } = await supabaseService
         .from('concessionari')
         .select('id')
         .or('status.eq.active,status.eq.pending')
-        .eq('citta', cittaFiltro)
+        .or(geoOr)
 
       if (concCityError) {
         throw createError({
           statusCode: 500,
-          statusMessage: 'Errore del server durante il recupero concessionari per città.',
+          statusMessage: 'Errore del server durante il recupero concessionari per provincia.',
           data: concCityError.message
         })
       }
@@ -87,7 +104,7 @@ export default defineEventHandler(async (event) => {
           marche: [],
           modelli: [],
           allestimenti: [],
-          citta: []
+          provincie: []
         }
         return empty
       }
@@ -97,7 +114,7 @@ export default defineEventHandler(async (event) => {
       const concChunkSize = 100
       for (let i = 0; i < cityConcIds.length; i += concChunkSize) {
         const chunk = cityConcIds.slice(i, i + concChunkSize)
-        const { data: linkData, error: linkError } = await supabase
+        const { data: linkData, error: linkError } = await supabaseService
           .from('moto_concessionari')
           .select('moto_id, disponibile')
           .in('concessionario_id', chunk)
@@ -109,9 +126,8 @@ export default defineEventHandler(async (event) => {
           })
         }
         if (linkData && linkData.length) {
-          linkData.forEach(l => {
-            const isDisponibile = l.disponibile !== false && l.disponibile !== 'false' && l.disponibile !== 0
-            if (isDisponibile && l.moto_id) motoIdSet.add(String(l.moto_id))
+          linkData.forEach((l) => {
+            if (l.moto_id) motoIdSet.add(String(l.moto_id))
           })
         }
       }
@@ -124,7 +140,7 @@ export default defineEventHandler(async (event) => {
           marche: [],
           modelli: [],
           allestimenti: [],
-          citta: []
+          provincie: []
         }
         return empty
       }
@@ -209,7 +225,7 @@ export default defineEventHandler(async (event) => {
         marche: [],
         modelli: [],
         allestimenti: [],
-        citta: []
+        provincie: []
       }
     }
     
@@ -219,26 +235,26 @@ export default defineEventHandler(async (event) => {
     const marche = {}
     const modelli = {}
     const allestimenti = {}
-    const citta = {}
+    const provincie = {}
 
-    // Prepara mappe per localizzazione (solo città)
-    const cittaLabelByKey = new Map<string, string>()
-    const cittaByMotoId = new Map<string, Set<string>>()
+    // Mappa etichette geografiche (chiave normalizzata → etichetta mostrata nel filtro)
+    const geoLabelByKey = new Map<string, string>()
+    const geoByMotoId = new Map<string, Set<string>>()
     
-    if (hasCittaFilter) {
-      const cittaKey = normalizeLocationKey(filters.citta)
-      const cittaLabel = filters.citta.trim()
-      cittaLabelByKey.set(cittaKey, cittaLabel)
-      citta[cittaLabel] = motos.length
+    if (hasProvinciaFilter) {
+      const geoKey = normalizeLocationKey(filters.provincia)
+      const geoLabel = filters.provincia
+      geoLabelByKey.set(geoKey, geoLabel)
+      provincie[geoLabel] = motos.length
       motos.forEach(moto => {
         const motoId = moto.id?.toString()
         if (!motoId) return
-        cittaByMotoId.set(motoId, new Set([cittaKey]))
+        geoByMotoId.set(motoId, new Set([geoKey]))
       })
     }
 
     const filtroCilindrata = filters.cilindrata ? parseInt(filters.cilindrata) : null
-    const filtroCittaKey = filters.citta ? normalizeLocationKey(filters.citta) : ''
+    const filtroProvinciaKey = filters.provincia ? normalizeLocationKey(filters.provincia) : ''
 
     // Ottimizzazione: calcola tutte le statistiche in un'unica passata
     // Funzione helper efficiente con early return
@@ -248,29 +264,29 @@ export default defineEventHandler(async (event) => {
       if (!b) return true
       return !!a && a.startsWith(b)
     }
-    const matchesFilters = (moto: any, cittaSet: Set<string> | null, ccNorm: number | null, excludeKey: string): boolean => {
+    const matchesFilters = (moto: any, geoSet: Set<string> | null, ccNorm: number | null, excludeKey: string): boolean => {
       if (excludeKey !== 'categoria' && filters.categoria && moto.categoria !== filters.categoria) return false
       if (excludeKey !== 'cilindrata' && filtroCilindrata && ccNorm !== filtroCilindrata) return false
       if (excludeKey !== 'marca' && filters.marca && moto.marca !== filters.marca) return false
       if (excludeKey !== 'modello' && filters.modello && moto.modello !== filters.modello) return false
       if (excludeKey !== 'allestimento' && filters.allestimento && !allestimentoMatches(moto.allestimento, filters.allestimento)) return false
-      if (excludeKey !== 'citta' && filtroCittaKey && (!cittaSet || !cittaSet.has(filtroCittaKey))) return false
+      if (excludeKey !== 'provincia' && filtroProvinciaKey && (!geoSet || !geoSet.has(filtroProvinciaKey))) return false
       return true
     }
     
     // Pre-calcola i valori che vengono usati più volte per ogni moto
     motos.forEach(moto => {
       const motoId = moto.id?.toString()
-      const cittaSet = motoId ? cittaByMotoId.get(motoId) : null
+      const geoSet = motoId ? geoByMotoId.get(motoId) : null
       const ccNorm = normalizeCilindrata(moto.cilindrata, moto.modello)
       
       // Calcola i match per ogni dimensione (ognuna esclude se stessa)
-      const matchesCategoria = matchesFilters(moto, cittaSet, ccNorm, 'categoria')
-      const matchesMarca = matchesFilters(moto, cittaSet, ccNorm, 'marca')
-      const matchesModello = matchesFilters(moto, cittaSet, ccNorm, 'modello')
-      const matchesAllestimento = matchesFilters(moto, cittaSet, ccNorm, 'allestimento')
-      const matchesCilindrata = matchesFilters(moto, cittaSet, ccNorm, 'cilindrata')
-      const matchesCitta = matchesFilters(moto, cittaSet, ccNorm, 'citta')
+      const matchesCategoria = matchesFilters(moto, geoSet, ccNorm, 'categoria')
+      const matchesMarca = matchesFilters(moto, geoSet, ccNorm, 'marca')
+      const matchesModello = matchesFilters(moto, geoSet, ccNorm, 'modello')
+      const matchesAllestimento = matchesFilters(moto, geoSet, ccNorm, 'allestimento')
+      const matchesCilindrata = matchesFilters(moto, geoSet, ccNorm, 'cilindrata')
+      const matchesProvincia = matchesFilters(moto, geoSet, ccNorm, 'provincia')
       
       // Aggiorna i conteggi solo se matcha
       if (matchesCategoria && moto.categoria) {
@@ -288,52 +304,53 @@ export default defineEventHandler(async (event) => {
       if (matchesCilindrata && ccNorm) {
         cilindrate[ccNorm] = (cilindrate[ccNorm] || 0) + 1
       }
-      if (matchesCitta && cittaSet && cittaSet.size > 0) {
-        cittaSet.forEach(cittaKey => {
-          const label = cittaLabelByKey.get(cittaKey) || cittaKey
-          citta[label] = (citta[label] || 0) + 1
+      if (matchesProvincia && geoSet && geoSet.size > 0) {
+        geoSet.forEach(geoKey => {
+          const label = geoLabelByKey.get(geoKey) || geoKey
+          provincie[label] = (provincie[label] || 0) + 1
         })
       }
     })
     
-    // Se non ci sono localizzazioni nel conteggio ma abbiamo localizzazioni disponibili (fallback),
+    // Se non ci sono localizzazioni nel conteggio ma abbiamo etichette disponibili (fallback),
     // aggiungile con count 0 così appaiono comunque nel filtro
-    if (Object.keys(citta).length === 0 && cittaLabelByKey.size > 0) {
-      cittaLabelByKey.forEach((label) => {
-        citta[label] = 0
+    if (Object.keys(provincie).length === 0 && geoLabelByKey.size > 0) {
+      geoLabelByKey.forEach((label) => {
+        provincie[label] = 0
       })
     }
 
-    // Città dal catalogo concessionari con marchi trattati (fonte principale per il filtro città)
-    const { data: allConcessionariWithBrands, error: allConcessionariError } = await supabase
+    // Province (o città se provincia assente) dai concessionari con marchi — service role (RLS può bloccare l’anon)
+    const { data: allConcessionariWithBrands, error: allConcessionariError } = await supabaseService
       .from('concessionari')
-      .select('citta, status, marchi_trattati')
+      .select('citta, provincia, status, marche_ufficiali')
       .or('status.eq.active,status.eq.pending')
-      .not('citta', 'is', null)
-      .neq('citta', '')
 
     if (allConcessionariError) {
-      console.error('❌ Errore recupero città concessionari:', allConcessionariError)
+      console.error('❌ Errore recupero province concessionari:', allConcessionariError)
     } else if (allConcessionariWithBrands) {
-      const validConcessionari = allConcessionariWithBrands.filter(c =>
-        c.marchi_trattati && Array.isArray(c.marchi_trattati) && c.marchi_trattati.length > 0
-      )
-      validConcessionari.forEach(conc => {
-        const rawCitta = (conc.citta || '').toString().trim()
-        if (!rawCitta) return
-        const key = rawCitta.toLowerCase()
-        if (!cittaLabelByKey.has(key)) {
-          cittaLabelByKey.set(key, rawCitta)
+      const marcaFiltro = (filters.marca || '').toString().trim()
+      const validConcessionari = allConcessionariWithBrands.filter((c) => {
+        if (!jsonbMarcheList(c.marche_ufficiali).length) return false
+        if (marcaFiltro && !rowTrattaMarca(c, marcaFiltro)) return false
+        return true
+      })
+      validConcessionari.forEach((conc) => {
+        const rawLabel = ((conc.provincia || '') as string).toString().trim() || ((conc.citta || '') as string).toString().trim()
+        if (!rawLabel) return
+        const key = rawLabel.toLowerCase()
+        if (!geoLabelByKey.has(key)) {
+          geoLabelByKey.set(key, rawLabel)
         }
-        if (!hasCittaFilter) {
-          citta[rawCitta] = (citta[rawCitta] || 0) + 1
+        if (!hasProvinciaFilter) {
+          provincie[rawLabel] = (provincie[rawLabel] || 0) + 1
         }
       })
     }
 
-    if (hasCittaFilter && cittaLabelByKey.size > 0) {
-      cittaLabelByKey.forEach((label) => {
-        if (citta[label] == null) citta[label] = 0
+    if (hasProvinciaFilter && geoLabelByKey.size > 0) {
+      geoLabelByKey.forEach((label) => {
+        if (provincie[label] == null) provincie[label] = 0
       })
     }
 
@@ -353,7 +370,7 @@ export default defineEventHandler(async (event) => {
       allestimenti: Object.entries(allestimenti)
         .map(([name, count]) => ({ name, count }))
         .sort((a, b) => a.name.localeCompare(b.name)),
-      citta: Object.entries(citta)
+      provincie: Object.entries(provincie)
         .map(([name, count]) => ({ name, count }))
         .sort((a, b) => a.name.localeCompare(b.name))
     }

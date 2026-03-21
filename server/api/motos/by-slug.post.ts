@@ -1,5 +1,10 @@
 import { getSupabaseClient, getSupabaseServiceClient } from '~/server/utils/supabase'
 import { normalizeImageUrl, normalizeImageUrls } from '~/server/utils/normalizeImageUrl'
+import {
+  CONCESSIONARI_COLS_SCHEDA_MOTO,
+  buildSchedaRigaOrdinazioneSenzaMotoConcessionari,
+  fetchConcessionariAttiviCheTrattanoMarca
+} from '~/server/utils/concessionariPerMarcaAttivi'
 
 const supabase = getSupabaseClient()
 // Client separato con SERVICE_ROLE_KEY per leggere la cache Google Places
@@ -186,7 +191,8 @@ export default defineEventHandler(async (event) => {
     setHeader(event, 'Expires', '0')
     setHeader(event, 'Surrogate-Control', 'no-store')
     const body = await readBody(event)
-    const { categoria, slug, citta, id } = body
+    const { categoria, slug, id } = body
+    const geoSelezionata = ((body as any).provincia || (body as any).citta || '').toString().trim() || null
     
     let motoId = id ? normalizeId(id) : null
     
@@ -229,9 +235,9 @@ export default defineEventHandler(async (event) => {
     }
     
     // Recupera collegamenti moto-concessionari (senza join pesante)
-    const { data: linkRows, error: linkError } = await supabase
+    const { data: linkRows, error: linkError } = await supabaseServiceRole
       .from('moto_concessionari')
-      .select('concessionario_id, prezzo_speciale, disponibile, quantita, colore, promozioni, foto_principale, note, moto_id, stato_consegna, test_ride')
+      .select('concessionario_id, prezzo_speciale, disponibile, quantita, colore, colori, km_zero, promozioni, offerte_finanziamento, foto_principale, note, moto_id, stato_consegna, test_ride')
       .eq('moto_id', motoTrovata.id.toString())
 
     if (linkError) {
@@ -244,9 +250,9 @@ export default defineEventHandler(async (event) => {
     // Recupera concessionari (solo active)
     let concessionariById = new Map<string, any>()
     if (concessionarioIds.length > 0) {
-      const { data: concessionari, error: concError } = await supabase
+      const { data: concessionari, error: concError } = await supabaseServiceRole
         .from('concessionari')
-        .select('id, nome, citta, provincia, telefono, email, via, status, ragione_sociale, cap, tipo_concessionario, marche_ufficiali, marche_selezionate')
+        .select('id, nome, citta, provincia, telefono, email, via, status, ragione_sociale, cap, tipo_concessionario, marche_ufficiali')
         .in('id', concessionarioIds)
         .eq('status', 'active')
 
@@ -270,22 +276,44 @@ export default defineEventHandler(async (event) => {
         // Mantieni logica precedente: non filtriamo per città qui (lo fa il frontend)
         // Rating e recensioni vengono solo da google_places_cache (non più da recensioni_concessionari)
         // I valori di default (0) verranno sovrascritti dai dati della cache Google Places se presenti
+        const offertaAttiva = row.disponibile !== false && row.disponibile !== 'false' && row.disponibile !== 0
+        const statoRaw = (row.stato_consegna || 'ordinabili').toString()
         return {
           concessionari: conc,
           prezzo_speciale: row.prezzo_speciale,
           disponibile: row.disponibile,
           quantita: row.quantita,
           colore: row.colore,
+          colori: row.colori,
+          km_zero: row.km_zero,
+          offerte_finanziamento: row.offerte_finanziamento,
+          tag_bonus: [],
           promozioni: row.promozioni,
           foto_principale: row.foto_principale,
           note: row.note,
-          stato_consegna: row.stato_consegna || 'ordinabili',
+          stato_consegna: offertaAttiva ? statoRaw : 'ordinabili',
           test_ride: row.test_ride === true || row.test_ride === 'true',
           rating_medio: 0, // Verrà sovrascritto da google_places_cache_legacy se presente
           numero_recensioni: 0 // Verrà sovrascritto da google_places_cache_legacy se presente
         }
       })
       .filter(Boolean) as any[]
+
+    // Rivenditori che trattano la marca ma senza riga moto_concessionari → “su ordinazione”
+    const linkedSchedaIds = new Set(
+      concessionariConRating.map((c: any) => String(c.concessionari?.id)).filter(Boolean)
+    )
+    const extraConcScheda = await fetchConcessionariAttiviCheTrattanoMarca(
+      supabaseServiceRole,
+      motoTrovata.marca,
+      CONCESSIONARI_COLS_SCHEDA_MOTO
+    )
+    for (const conc of extraConcScheda) {
+      const cid = String(conc.id)
+      if (linkedSchedaIds.has(cid)) continue
+      linkedSchedaIds.add(cid)
+      concessionariConRating.push(buildSchedaRigaOrdinazioneSenzaMotoConcessionari(conc))
+    }
 
     // Estrai le città uniche dai concessionari attivi
     const cittaDisponibili = [...new Set(concessionariConRating.map(c => c.concessionari?.citta).filter(Boolean))]
@@ -428,8 +456,9 @@ export default defineEventHandler(async (event) => {
       inclinazione_cilindri: motoTrovata.inclinazione_cilindri,
       inclinazione_cilindri_av: motoTrovata.inclinazione_cilindri_av,
       raffreddamento: motoTrovata.raffreddamento,
-      cittaSelezionata: citta || null, // Aggiungi la città selezionata
-      cittaDisponibili: cittaDisponibili, // Aggiungi le città disponibili
+      provinciaSelezionata: geoSelezionata,
+      cittaSelezionata: geoSelezionata, // alias legacy (UI / SEO)
+      cittaDisponibili: cittaDisponibili,
       concessionari: concessionariConRating.map(c => {
         // Recupera dati Google Places dalla cache
         // IMPORTANTE: Normalizza l'ID prima di cercare nella Map
@@ -471,8 +500,8 @@ export default defineEventHandler(async (event) => {
           content: item?.testo || item?.commento || '',
           date: item?.data || item?.date || null
         }))
-        const marchiList = Array.isArray(c.concessionari.marchi_trattati)
-          ? c.concessionari.marchi_trattati
+        const marchiList = Array.isArray(c.concessionari.marche_ufficiali)
+          ? c.concessionari.marche_ufficiali
           : []
         const marchiLoghi = marchiList
           .map((marca: string) => {
@@ -554,10 +583,15 @@ export default defineEventHandler(async (event) => {
           disponibile: c.disponibile,
           quantita: c.quantita,
           colore: c.colore,
-          promozioni: c.promozioni, // JSONB con le promozioni
+          colori: c.colori,
+          km_zero: c.km_zero === true || c.km_zero === 'true',
+          offerte_finanziamento: c.offerte_finanziamento,
+          tag_bonus: [],
+          promozioni: c.promozioni, // JSONB con le promozioni (form dealer)
           foto_principale: c.foto_principale,
           note: c.note,
-          immagineUrl: normalizeImageUrl(c.foto_principale || null)
+          immagineUrl: normalizeImageUrl(c.foto_principale || null),
+          permuta: false
         }
       })
     }

@@ -28,3 +28,7 @@ il caricamento di ogni pagina dve essere superveloce ottimizza sempre il codice 
 tutti deve essere sempre dinamico con dati che provengono dal dbase supabase
 
 richiama sempre la connessione supabase globale quando ti servve non fare connessioni singole
+
+usa sempre talwind per i css e ricordati di usare le variabili globali per renderlo dinamico
+
+

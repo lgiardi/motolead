@@ -26,14 +26,23 @@ onMounted(async () => {
   loading.value = true
   errorMsg.value = null
   try {
-    const citta = typeof window !== 'undefined' ? (localStorage.getItem('citta_selezionata') || localStorage.getItem('selectedCitta') || '') : ''
+    const geo =
+      typeof window !== 'undefined'
+        ? (
+            localStorage.getItem('selectedProvincia')
+            || localStorage.getItem('selectedCitta')
+            || localStorage.getItem('citta_selezionata')
+            || ''
+          )
+        : ''
     const motoId = route.query.id as string | undefined
     const response = await $fetch('/api/motos/by-slug', {
       method: 'POST',
       body: {
         categoria: route.params.categoria,
         slug: route.params.slug,
-        citta: citta || undefined,
+        provincia: geo || undefined,
+        citta: geo || undefined,
         id: motoId || undefined
       }
     })
@@ -52,8 +61,9 @@ onMounted(async () => {
 // SEO dinamico
 useHead(() => {
   if (!moto.value) return {}
-  const title = `${moto.value.marca} ${moto.value.modello}${moto.value.allestimento ? ' ' + moto.value.allestimento : ''} nuova${moto.value.cittaSelezionata ? ' a ' + moto.value.cittaSelezionata : ''} | ProntoMoto`
-  const description = `Confronta le offerte dei rivenditori per la ${moto.value.marca} ${moto.value.modello} nuova${moto.value.cittaSelezionata ? ' a ' + moto.value.cittaSelezionata : ''}. Pronta consegna, promozioni e preventivi in un click.`
+  const geoLabel = (moto.value.provinciaSelezionata || moto.value.cittaSelezionata || '').toString().trim()
+  const title = `${moto.value.marca} ${moto.value.modello}${moto.value.allestimento ? ' ' + moto.value.allestimento : ''} nuova${geoLabel ? ' in ' + geoLabel : ''} | ProntoMoto`
+  const description = `Confronta le offerte dei rivenditori per la ${moto.value.marca} ${moto.value.modello} nuova${geoLabel ? ' in ' + geoLabel : ''}. Pronta consegna, promozioni e preventivi in un click.`
   const image = moto.value.immagineCopertina || ''
   const dealers = moto.value.concessionari || []
   const prezzi = dealers.map((d: any) => d.prezzo_speciale || moto.value.prezzo).filter(Boolean)
@@ -79,8 +89,8 @@ useHead(() => {
           itemListElement: [
             { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.prontomoto.it/' },
             { '@type': 'ListItem', position: 2, name: moto.value.categoria },
-            ...(moto.value.cittaSelezionata ? [{ '@type': 'ListItem', position: 3, name: moto.value.cittaSelezionata }] : []),
-            { '@type': 'ListItem', position: moto.value.cittaSelezionata ? 4 : 3, name: `${moto.value.marca} ${moto.value.modello}` }
+            ...(geoLabel ? [{ '@type': 'ListItem', position: 3, name: geoLabel }] : []),
+            { '@type': 'ListItem', position: geoLabel ? 4 : 3, name: `${moto.value.marca} ${moto.value.modello}` }
           ]
         })
       },
@@ -99,7 +109,7 @@ useHead(() => {
             highPrice: String(highPrice || ''),
             offerCount: dealers.length,
             availability: 'https://schema.org/InStock',
-            ...(moto.value.cittaSelezionata ? { areaServed: { '@type': 'City', name: moto.value.cittaSelezionata } } : {})
+            ...(geoLabel ? { areaServed: { '@type': 'AdministrativeArea', name: geoLabel } } : {})
           }
         })
       }

@@ -110,11 +110,7 @@
           <!-- Logo e Copyright -->
           <div class="flex items-center gap-4">
             <NuxtLink to="/" class="flex items-center">
-              <img 
-                src="/logo_prontomoto_test.svg" 
-                alt="ProntoMoto Logo" 
-                class="h-8 w-auto filter brightness-0 invert"
-              />
+              <AppLogo invert />
             </NuxtLink>
             <p class="text-gray-400 text-sm">
               © {{ currentYear }} ProntoMoto. Tutti i diritti riservati.

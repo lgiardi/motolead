@@ -1,35 +1,6 @@
 <template>
   <div class="min-h-screen w-full bg-gray-50 font-sans">
-    <!-- Header -->
-    <header class="bg-white shadow-sm border-b border-gray-200">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex justify-between items-center h-16">
-          <!-- Logo -->
-          <div class="flex items-center">
-            <NuxtLink to="/" class="flex items-center">
-              <img 
-                src="/logo_prontomoto_test.svg" 
-                alt="ProntoMoto Logo" 
-                class="h-8 w-auto"
-              />
-            </NuxtLink>
-          </div>
-
-          <!-- User Menu -->
-          <div class="flex items-center space-x-4">
-            <div class="text-sm text-gray-600">
-              Benvenuto, <span class="font-medium">{{ user?.email }}</span>
-            </div>
-            <button 
-              @click="handleLogout"
-              class="text-gray-500 hover:text-gray-700 text-sm"
-            >
-              Logout
-            </button>
-          </div>
-        </div>
-      </div>
-    </header>
+    <AppHeader variant="user" />
 
     <!-- Main Content -->
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">

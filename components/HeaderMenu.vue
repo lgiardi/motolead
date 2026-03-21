@@ -5,11 +5,7 @@
         <!-- Logo con link alla home -->
         <div class="flex items-center">
           <NuxtLink to="/" class="flex items-center">
-          <img 
-            src="/logo_prontomoto_test.svg" 
-            alt="ProntoMoto Logo" 
-            class="h-10 w-auto"
-          />
+            <AppLogo />
           </NuxtLink>
         </div>
 
@@ -138,102 +134,7 @@
         <!-- CTA Buttons -->
         <div class="flex items-center space-x-4">
           <div v-if="user" class="hidden md:flex items-center space-x-4">
-            <!-- User Menu Dropdown -->
-            <div class="relative" @mouseenter="showUserMenu = true" @mouseleave="showUserMenu = false">
-              <button class="flex items-center space-x-2 text-gray-700 hover:text-[#90c149] px-3 py-2 text-sm font-medium transition-colors">
-                <span>👤</span>
-                <span>{{ user.email?.split('@')[0] || 'Utente' }}</span>
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                </svg>
-              </button>
-              
-              <!-- User Dropdown Menu -->
-              <div v-if="showUserMenu" class="absolute top-full right-0 pt-1 w-56 z-50">
-                <div class="bg-white rounded-lg shadow-lg border border-gray-200">
-                  <div class="py-1">
-                    <div class="px-4 py-2 text-xs text-gray-500 border-b border-gray-100">
-                      {{ user.email }}
-                      <div class="text-xs text-[#90c149] font-medium">
-                        {{ userType === 'concessionario' ? '🏪 Concessionario' : '👤 Cliente' }}
-                      </div>
-                    </div>
-                    
-                    <!-- Menu Cliente -->
-                    <div v-if="userType === 'cliente'">
-                      <NuxtLink to="/dashboard" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" @click="showUserMenu = false">
-                        📊 Dashboard
-                      </NuxtLink>
-                      
-                      <NuxtLink to="/preferiti" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" @click="showUserMenu = false">
-                        ❤️ Preferiti
-                      </NuxtLink>
-                      
-                      <NuxtLink to="/ricerche" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" @click="showUserMenu = false">
-                        🔍 Ricerche
-                      </NuxtLink>
-                      
-                      <NuxtLink to="/messaggi" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" @click="showUserMenu = false">
-                        💬 Messaggi
-                      </NuxtLink>
-                      
-                      <NuxtLink to="/appuntamenti" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" @click="showUserMenu = false">
-                        📅 Appuntamenti
-                      </NuxtLink>
-                    </div>
-                    
-                    <!-- Menu Concessionario -->
-                    <div v-else-if="userType === 'concessionario'">
-                      <NuxtLink to="/dealer/dashboard" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" @click="showUserMenu = false">
-                        📊 Dashboard
-                      </NuxtLink>
-                      
-                      <NuxtLink to="/dealer/moto" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" @click="showUserMenu = false">
-                        🏍️ Gestione Moto
-                      </NuxtLink>
-                      
-                      <NuxtLink to="/dealer/lead" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" @click="showUserMenu = false">
-                        📞 Lead
-                      </NuxtLink>
-                      
-                      <NuxtLink to="/dealer/messaggi" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" @click="showUserMenu = false">
-                        💬 Messaggi
-                      </NuxtLink>
-                      
-                      <NuxtLink to="/dealer/appuntamenti" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" @click="showUserMenu = false">
-                        📅 Appuntamenti
-                      </NuxtLink>
-                      
-                      <NuxtLink to="/dealer/analytics" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" @click="showUserMenu = false">
-                        📈 Analytics
-                      </NuxtLink>
-                    </div>
-                    
-                    <!-- Menu comune -->
-                    <div class="border-t border-gray-100"></div>
-                    
-                    <NuxtLink to="/profile" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" @click="showUserMenu = false">
-                      👤 Profilo
-                    </NuxtLink>
-                    
-                    <NuxtLink to="/impostazioni" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" @click="showUserMenu = false">
-                      ⚙️ Impostazioni
-                    </NuxtLink>
-                    
-                    <NuxtLink to="/cambia-password" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" @click="showUserMenu = false">
-                      🔒 Cambia Password
-            </NuxtLink>
-                    
-            <button
-              @click="handleLogout"
-                      class="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
-            >
-                      🚪 Logout
-            </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <UserMenuDropdown />
           </div>
           
           <div v-else class="hidden md:flex items-center space-x-4">
@@ -361,59 +262,59 @@
           <div class="pt-4 space-y-2">
             <div v-if="user" class="space-y-2">
               <div class="text-center text-sm text-gray-600 py-2 border-b border-gray-200">
-                {{ user.email }}
+                Ciao, {{ displayName }}
                 <div class="text-xs text-[#90c149] font-medium">
                   {{ userType === 'concessionario' ? '🏪 Concessionario' : '👤 Cliente' }}
                 </div>
               </div>
-              
+
               <!-- Menu Cliente Mobile -->
               <div v-if="userType === 'cliente'">
-              <NuxtLink to="/dashboard" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
+                <NuxtLink to="/dashboard" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
                   📊 Dashboard
                 </NuxtLink>
-                
-                <NuxtLink to="/preferiti" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
+                <NuxtLink to="/favorites" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
                   ❤️ Preferiti
                 </NuxtLink>
-                
-                <NuxtLink to="/ricerche" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
-                  🔍 Ricerche
+                <NuxtLink to="/conversazioni" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
+                  💬 Conversazioni
                 </NuxtLink>
-                
-                <NuxtLink to="/messaggi" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
-                  💬 Messaggi
-                </NuxtLink>
-                
                 <NuxtLink to="/appuntamenti" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
                   📅 Appuntamenti
                 </NuxtLink>
               </div>
-              
-              <!-- Menu Concessionario Mobile -->
+
+              <!-- Menu Concessionario Mobile (stessi link della dashboard) -->
               <div v-else-if="userType === 'concessionario'">
                 <NuxtLink to="/dealer/dashboard" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
                   📊 Dashboard
                 </NuxtLink>
-                
-                <NuxtLink to="/dealer/moto" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
+                <NuxtLink to="/dealer/gestisci-moto" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
                   🏍️ Gestione Moto
                 </NuxtLink>
-                
+                <NuxtLink to="/dealer/aggiungi-moto" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
+                  ➕ Aggiungi Moto
+                </NuxtLink>
+                <NuxtLink to="/dealer/moto-usate" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
+                  📋 Moto usate
+                </NuxtLink>
                 <NuxtLink to="/dealer/lead" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
                   📞 Lead
                 </NuxtLink>
-                
-                <NuxtLink to="/dealer/messaggi" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
-                  💬 Messaggi
+                <NuxtLink to="/dealer/conversazioni" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
+                  💬 Conversazioni
                 </NuxtLink>
-                
                 <NuxtLink to="/dealer/appuntamenti" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
                   📅 Appuntamenti
                 </NuxtLink>
-                
-                <NuxtLink to="/dealer/analytics" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
-                  📈 Analytics
+                <NuxtLink to="/dealer/servizi" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
+                  🔧 Servizi
+                </NuxtLink>
+                <NuxtLink to="/dealer/profilo" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
+                  👤 Profilo
+                </NuxtLink>
+                <NuxtLink to="/dealer/impostazioni-negozio" class="block w-full text-gray-600 hover:text-[#90c149] px-4 py-2 text-sm font-medium transition-colors text-center">
+                  ⚙️ Impostazioni
                 </NuxtLink>
               </div>
               
@@ -462,18 +363,27 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 
 const mobileMenuOpen = ref(false)
 const showDropdown = ref(false)
-const showUserMenu = ref(false)
 const showUsato = ref(false)
 const showServizi = ref(false)
 const showNuovo = ref(false)
-const user = ref(null)
 
-// Composable per rilevare il tipo di utente
-const { userType, userData, loading: userTypeLoading } = useUserType()
+// Unica fonte: utente da Supabase (così il menu si aggiorna subito al login)
+const user = useSupabaseUser()
+
+// Composable per rilevare il tipo di utente (concessionario vs cliente) e nome
+const { userType, userData } = useUserType()
+
+// Nome da mostrare nel saluto: concessionario → nome tabella, cliente → user_metadata o email
+const displayName = computed(() => {
+  if (userData.value?.nome) return userData.value.nome
+  if (user.value?.user_metadata?.nome) return user.value.user_metadata.nome
+  if (user.value?.email) return user.value.email.split('@')[0]
+  return 'Utente'
+})
 
 const toggleMobileMenu = () => {
   mobileMenuOpen.value = !mobileMenuOpen.value
@@ -482,29 +392,16 @@ const toggleMobileMenu = () => {
 const handleLogout = async () => {
   const { signOut } = useSupabase()
   await signOut()
-  user.value = null
+  mobileMenuOpen.value = false
+  showDropdown.value = false
+  mobileMenuOpen.value = false
   await navigateTo('/')
 }
 
-// Carica l'utente
-const loadUser = async () => {
-  const { getUser } = useSupabase()
-  user.value = await getUser()
-}
-
-// Listener per cambiamenti di autenticazione
-const { onAuthStateChange } = useSupabase()
-onAuthStateChange((event, session) => {
-  user.value = session?.user || null
+// Chiudi dropdown al cambio route (mobile)
+watch(() => useRoute().path, () => {
   mobileMenuOpen.value = false
   showDropdown.value = false
-  showUserMenu.value = false
-  showUsato.value = false
-  showServizi.value = false
-})
-
-onMounted(() => {
-  loadUser()
 })
 </script>
 

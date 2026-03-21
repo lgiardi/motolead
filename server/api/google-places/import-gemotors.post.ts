@@ -7,10 +7,17 @@ const supabase = getSupabaseServiceClient()
 
 export default defineEventHandler(async (event) => {
   try {
+    // Import gemotors/concessionari disabilitato: i concessionari si inseriscono dall'area admin.
+    return {
+      success: false,
+      message: 'Import disabilitato. I concessionari si inseriscono dall\'area admin.',
+      import_disabled: true
+    }
+
     const body = await readBody(event) || {}
     const ragioneSociale = body.ragione_sociale || 'GE MOTORS srl'
     const concessionarioId = body.concessionario_id || null
-    
+
     if (!googleApiKey) {
       throw createError({
         statusCode: 500,
@@ -205,7 +212,7 @@ export default defineEventHandler(async (event) => {
       // Verifica che esista in concessionari e aggiorna se necessario
       const { data: concessionario, error: checkError } = await supabase
         .from('concessionari')
-        .select('id, marchi_trattati, user_id')
+        .select('id, marche_ufficiali, user_id')
         .eq('id', finalConcessionarioId)
         .maybeSingle()
       
@@ -221,11 +228,11 @@ export default defineEventHandler(async (event) => {
         // Aggiorna sempre marchi trattati e user_id quando l'endpoint viene chiamato
         const updateData: any = {}
         const marchiAttesi = ['Benelli', 'Betamotor', 'Ducati', 'Honda', 'Yamaha']
-        const marchiAttuali = concessionario.marchi_trattati || []
+        const marchiAttuali = concessionario.marche_ufficiali || []
         
         // Aggiorna marchi se vuoti o diversi
         if (!marchiAttuali || marchiAttuali.length === 0 || JSON.stringify(marchiAttuali.sort()) !== JSON.stringify(marchiAttesi.sort())) {
-          updateData.marchi_trattati = marchiAttesi
+          updateData.marche_ufficiali = marchiAttesi
           console.log(`🔄 Aggiornamento marchi trattati: ${JSON.stringify(marchiAttuali)} -> ${JSON.stringify(marchiAttesi)}`)
         }
         
@@ -251,7 +258,7 @@ export default defineEventHandler(async (event) => {
             // Verifica che l'aggiornamento sia andato a buon fine
             const { data: verifyData } = await supabase
               .from('concessionari')
-              .select('marchi_trattati, user_id')
+              .select('marche_ufficiali, user_id')
               .eq('id', finalConcessionarioId)
               .single()
             console.log(`   Verifica post-aggiornamento:`, verifyData)
@@ -270,9 +277,8 @@ export default defineEventHandler(async (event) => {
         .insert({
           email: dealerEmail,
           user_id: userId,  // ID utente trovato o null
-          marchi_trattati: ['Benelli', 'Betamotor', 'Ducati', 'Honda', 'Yamaha'],
-          status: 'pending',  // Default status
-          is_attivo: true
+          marche_ufficiali: ['Benelli', 'Betamotor', 'Ducati', 'Honda', 'Yamaha'],
+          status: 'pending'
         })
         .select('id')
         .single()

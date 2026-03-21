@@ -75,6 +75,8 @@ export default defineNuxtConfig({
     superadminEmail: process.env.NUXT_SUPERADMIN_EMAIL || process.env.SUPERADMIN_EMAIL || '',
 
     // Google Places API
-    googlePlacesApiKey: process.env.GOOGLE_PLACES_API_KEY || ''
+    googlePlacesApiKey: process.env.GOOGLE_PLACES_API_KEY || '',
+    // places-autofill: cache (default) | live (da implementare)
+    placesAutofillSource: process.env.NUXT_PLACES_AUTOFILL_SOURCE || 'cache'
   }
 })

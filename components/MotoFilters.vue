@@ -85,21 +85,21 @@
         </span>
       </div>
       
-      <!-- Città - Riga separata sopra -->
+      <!-- Provincia - Riga separata sopra -->
       <div class="mb-4">
-        <label class="block text-sm font-medium mb-1">Ricerca per Città</label>
+        <label class="block text-sm font-medium mb-1">Ricerca per provincia</label>
         <select 
-          v-model="localFilters.citta" 
+          v-model="localFilters.provincia" 
           :class="[
             'w-full p-2 border rounded-lg transition-colors',
-            localFilters.citta ? 'border-[#90c149] bg-green-50' : 'border-gray-300'
+            localFilters.provincia ? 'border-[#90c149] bg-green-50' : 'border-gray-300'
           ]">
-          <option value="">Tutte le città</option>
+          <option value="">Tutta Italia</option>
           <option 
-            v-for="citta in cityOptions" 
-            :key="citta.name" 
-            :value="citta.name">
-            {{ citta.name }}
+            v-for="p in provinceOptions" 
+            :key="p.name" 
+            :value="p.name">
+            {{ p.name }}
           </option>
         </select>
       </div>
@@ -230,7 +230,7 @@
       marca: string
       modello: string
       allestimento: string
-      citta: string
+      provincia: string
     }
     stats: {
       categorie: { name: string; count: number }[]
@@ -238,7 +238,7 @@
       marche: { name: string; count: number }[]
       modelli: { name: string; count: number }[]
       allestimenti: { name: string; count: number }[]
-      citta: { name: string; count: number }[]
+      provincie: { name: string; count: number }[]
     }
     loadingStats?: boolean
   }>()
@@ -298,9 +298,9 @@
       .sort((a, b) => a.value - b.value)
   })
 
-  const cityOptions = computed(() => {
-    const items = Array.isArray(props.stats?.citta) ? props.stats.citta : []
-    const selected = normalizeName(localFilters.citta)
+  const provinceOptions = computed(() => {
+    const items = Array.isArray(props.stats?.provincie) ? props.stats.provincie : []
+    const selected = normalizeName(localFilters.provincia)
     return buildOptions(items, selected)
   })
 
@@ -369,12 +369,12 @@
   })
 
   let lastEmitted = ''
-  const allowedFilterKeys = ['categoria', 'cilindrata', 'marca', 'modello', 'allestimento', 'citta']
+  const allowedFilterKeys = ['categoria', 'cilindrata', 'marca', 'modello', 'allestimento', 'provincia']
 
-  const clearCitta = () => {
-    localFilters.citta = ''
+  const clearProvincia = () => {
+    localFilters.provincia = ''
     lastEmitted = ''
-    emit('update:filters', { ...toRaw(localFilters), citta: '' })
+    emit('update:filters', { ...toRaw(localFilters), provincia: '' })
   }
 
   // Emetti l'evento quando i filtri locali cambiano
@@ -397,12 +397,12 @@
     Object.assign(localFilters, newFilters)
   }, { deep: true })
 
-  // Evita reset automatici della città: il valore selezionato resta valido
+  // Evita reset automatici della provincia: il valore selezionato resta valido
 
   // Computed per verificare se ci sono filtri attivi
   const hasActiveFilters = computed(() => {
     return !!(
-      localFilters.citta ||
+      localFilters.provincia ||
       localFilters.categoria ||
       localFilters.cilindrata ||
       localFilters.marca ||

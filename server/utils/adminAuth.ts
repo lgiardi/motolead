@@ -12,7 +12,7 @@ export async function requireSuperadmin(event: H3Event) {
   if (!superadminEmail.trim()) {
     throw createError({
       statusCode: 503,
-      statusMessage: 'Configurazione superadmin non presente'
+      statusMessage: 'Configurazione superadmin non presente. Imposta NUXT_SUPERADMIN_EMAIL (o SUPERADMIN_EMAIL) in Vercel → Environment Variables.'
     })
   }
 

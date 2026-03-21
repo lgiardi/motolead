@@ -182,43 +182,43 @@
                 <label class="block text-sm font-medium text-gray-700 mb-2">Promozioni</label>
                 <div class="space-y-2">
                   <label class="flex items-center">
-                    <input 
-                      v-model="formData.promozioni.bollaInclusa" 
+                    <input
+                      v-model="formData.promozioni.bollaInclusa"
                       type="checkbox"
                       class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
-                    />
+                    >
                     <span class="ml-2 text-sm text-gray-700">Bolla inclusa</span>
                   </label>
                   <label class="flex items-center">
-                    <input 
-                      v-model="formData.promozioni.messaSuStrada" 
+                    <input
+                      v-model="formData.promozioni.messaSuStrada"
                       type="checkbox"
                       class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
-                    />
+                    >
                     <span class="ml-2 text-sm text-gray-700">Messa su strada gratis</span>
                   </label>
                   <label class="flex items-center">
-                    <input 
-                      v-model="formData.promozioni.garanziaEstesa" 
+                    <input
+                      v-model="formData.promozioni.garanziaEstesa"
                       type="checkbox"
                       class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
-                    />
+                    >
                     <span class="ml-2 text-sm text-gray-700">Garanzia estesa 2 anni</span>
                   </label>
                   <label class="flex items-center">
-                    <input 
-                      v-model="formData.promozioni.primaRevisione" 
+                    <input
+                      v-model="formData.promozioni.primaRevisione"
                       type="checkbox"
                       class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
-                    />
+                    >
                     <span class="ml-2 text-sm text-gray-700">Prima revisione gratis</span>
                   </label>
                   <label class="flex items-center">
-                    <input 
-                      v-model="formData.promozioni.assicurazioneScontata" 
+                    <input
+                      v-model="formData.promozioni.assicurazioneScontata"
                       type="checkbox"
                       class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
-                    />
+                    >
                     <span class="ml-2 text-sm text-gray-700">Assicurazione scontata</span>
                   </label>
                 </div>
@@ -420,9 +420,9 @@ const loadMotoData = async () => {
     const colori = parseJsonOrArray(motoConcessionario.colori) || 
                    (motoConcessionario.colore ? [motoConcessionario.colore] : [])
     
-    const promozioni = motoConcessionario.promozioni 
-      ? (typeof motoConcessionario.promozioni === 'string' 
-          ? JSON.parse(motoConcessionario.promozioni) 
+    const promozioni = motoConcessionario.promozioni
+      ? (typeof motoConcessionario.promozioni === 'string'
+          ? JSON.parse(motoConcessionario.promozioni)
           : motoConcessionario.promozioni)
       : {
           bollaInclusa: false,

@@ -3,6 +3,23 @@ import { getSupabaseServiceClient } from '~/server/utils/supabase'
 
 const supabaseAdmin = getSupabaseServiceClient()
 
+function normalizePublicEmail (email: unknown): string | null {
+  if (email == null) return null
+  if (typeof email !== 'string') return null
+  const t = email.trim().toLowerCase()
+  return t || null
+}
+
+/** Conflitto solo se l’email è già usata da un altro account (altro user_id). */
+function emailBelongsToOtherUser (
+  row: { user_id?: string | null } | null,
+  userId: string
+): boolean {
+  if (!row) return false
+  const owner = row.user_id != null ? String(row.user_id) : ''
+  return owner !== '' && owner !== String(userId)
+}
+
 export default defineEventHandler(async (event) => {
   try {
     const body = await readBody(event)
@@ -12,30 +29,32 @@ export default defineEventHandler(async (event) => {
       return { success: false, error: 'Missing user_id or updateData' }
     }
 
+    const userIdStr = String(user_id)
+
     console.log('Updating dealer profile for user:', user_id)
     console.log('Update data:', updateData)
 
-    // Assicurati che i campi array siano sempre array validi
-    if (updateData.marchi_trattati && !Array.isArray(updateData.marchi_trattati)) {
-      updateData.marchi_trattati = []
+    if (updateData.email !== undefined) {
+      updateData.email = normalizePublicEmail(updateData.email)
+    }
+
+    // Normalizza marche: accetta marchi_trattati (legacy) o marche_ufficiali, salva sempre come marche_ufficiali
+    if (updateData.marchi_trattati !== undefined) {
+      updateData.marche_ufficiali = Array.isArray(updateData.marchi_trattati) ? updateData.marchi_trattati : []
+      delete updateData.marchi_trattati
+    }
+    if (updateData.marche_ufficiali !== undefined && !Array.isArray(updateData.marche_ufficiali)) {
+      updateData.marche_ufficiali = []
     }
     if (updateData.servizi && !Array.isArray(updateData.servizi)) {
       updateData.servizi = []
     }
 
-    // Se si sta aggiornando l'email, verifica che non sia già in uso da un altro concessionario
+    // Email pubblica: unicità tra concessionari (stesso user_id = stesso negozio, sempre consentito)
     if (updateData.email) {
-      // Prima recupera il concessionario corrente per escluderlo dal controllo
-      const { data: currentDealer } = await supabaseAdmin
+      const { data: ownerByEmail, error: checkError } = await supabaseAdmin
         .from('concessionari')
-        .select('id, email')
-        .eq('user_id', user_id)
-        .maybeSingle()
-
-      // Verifica se l'email è già in uso da un altro concessionario
-      const { data: existingDealer, error: checkError } = await supabaseAdmin
-        .from('concessionari')
-        .select('id, email')
+        .select('id, email, user_id')
         .eq('email', updateData.email)
         .maybeSingle()
 
@@ -44,12 +63,11 @@ export default defineEventHandler(async (event) => {
         return { success: false, error: 'Errore nella verifica dell\'email' }
       }
 
-      // Se l'email esiste e appartiene a un altro concessionario, restituisci errore
-      if (existingDealer && (!currentDealer || existingDealer.id !== currentDealer.id)) {
-        console.error('Email già in uso:', updateData.email)
-        return { 
-          success: false, 
-          error: 'Questa email è già utilizzata da un altro concessionario. Scegli un\'altra email.' 
+      if (emailBelongsToOtherUser(ownerByEmail, userIdStr)) {
+        console.error('Email già in uso da altro account:', updateData.email)
+        return {
+          success: false,
+          error: 'Questa email è già utilizzata da un altro concessionario. Scegli un\'altra email.'
         }
       }
     }
@@ -61,22 +79,59 @@ export default defineEventHandler(async (event) => {
       .eq('user_id', user_id)
       .maybeSingle()
 
-    // Prova prima con user_id
+    // Aggiorna per user_id
     let { data, error } = await supabaseAdmin
       .from('concessionari')
       .update(updateData)
       .eq('user_id', user_id)
       .select()
 
-    // Se non trova nulla, prova a creare il concessionario
+    // 0 righe: riprova per id (stesso account, edge case su filtro user_id)
+    if (!data || data.length === 0) {
+      const { data: rowByUser } = await supabaseAdmin
+        .from('concessionari')
+        .select('id')
+        .eq('user_id', user_id)
+        .maybeSingle()
+
+      if (rowByUser?.id) {
+        const res = await supabaseAdmin
+          .from('concessionari')
+          .update(updateData)
+          .eq('id', rowByUser.id)
+          .select()
+        data = res.data
+        error = res.error
+      }
+    }
+
+    // Ancora 0 righe: stessa email già sulla riga dello stesso utente → aggiorna per id
+    if ((!data || data.length === 0) && updateData.email) {
+      const { data: rowByEmail } = await supabaseAdmin
+        .from('concessionari')
+        .select('id, user_id')
+        .eq('email', updateData.email)
+        .maybeSingle()
+
+      if (rowByEmail && String(rowByEmail.user_id || '') === userIdStr) {
+        const res = await supabaseAdmin
+          .from('concessionari')
+          .update(updateData)
+          .eq('id', rowByEmail.id)
+          .select()
+        data = res.data
+        error = res.error
+      }
+    }
+
+    // Nessun record: crea nuovo concessionario
     if (!data || data.length === 0) {
       console.log('No existing record found, creating new dealer...')
-      
-      // Se si sta creando con un'email, verifica che non sia già in uso
+
       if (updateData.email) {
-        const { data: existingDealer, error: checkError } = await supabaseAdmin
+        const { data: ownerByEmail, error: checkError } = await supabaseAdmin
           .from('concessionari')
-          .select('id, email')
+          .select('id, user_id')
           .eq('email', updateData.email)
           .maybeSingle()
 
@@ -85,25 +140,21 @@ export default defineEventHandler(async (event) => {
           return { success: false, error: 'Errore nella verifica dell\'email' }
         }
 
-        if (existingDealer) {
+        if (emailBelongsToOtherUser(ownerByEmail, userIdStr)) {
           console.error('Email già in uso:', updateData.email)
-          return { 
-            success: false, 
-            error: 'Questa email è già utilizzata da un altro concessionario. Scegli un\'altra email.' 
+          return {
+            success: false,
+            error: 'Questa email è già utilizzata da un altro concessionario. Scegli un\'altra email.'
           }
         }
       }
-      
+
       const { data: newDealer, error: createError } = await supabaseAdmin
         .from('concessionari')
         .insert({
           user_id: user_id,
           ...updateData,
-          status: 'pending',
-          subscription_plan: 'basic',
-          subscription_status: 'inactive',
-          is_attivo: true,
-          data_iscrizione: new Date().toISOString()
+          status: 'pending'
         })
         .select()
 
@@ -120,9 +171,9 @@ export default defineEventHandler(async (event) => {
       }
 
       // Sincronizza le moto se sono state modificate le marche
-      if (updateData.marchi_trattati && oldDealerData?.id) {
-        const marcheNuove = Array.isArray(updateData.marchi_trattati) 
-          ? updateData.marchi_trattati 
+      if (updateData.marche_ufficiali && oldDealerData?.id) {
+        const marcheNuove = Array.isArray(updateData.marche_ufficiali)
+          ? updateData.marche_ufficiali
           : []
         
         // Esegui sincronizzazione in background (non blocca la risposta)
@@ -145,10 +196,10 @@ export default defineEventHandler(async (event) => {
     }
 
     // Sincronizza le moto se sono state modificate le marche
-    if (updateData.marchi_trattati && data && data.length > 0) {
+    if (updateData.marche_ufficiali && data && data.length > 0) {
       const concessionarioId = data[0].id
-      const marcheNuove = Array.isArray(updateData.marchi_trattati) 
-        ? updateData.marchi_trattati 
+      const marcheNuove = Array.isArray(updateData.marche_ufficiali)
+        ? updateData.marche_ufficiali
         : []
       
       console.log('🔄 Avvio sincronizzazione moto per marche:', {

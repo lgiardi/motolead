@@ -32,6 +32,7 @@
             <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Città</th>
             <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
             <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Account</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Password</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-200 bg-white">
@@ -47,6 +48,7 @@
               <span :class="c.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'" class="px-2 py-0.5 rounded text-xs">{{ c.status }}</span>
             </td>
             <td class="px-4 py-2 text-sm text-gray-600">{{ c.user_id ? 'Sì' : '—' }}</td>
+            <td class="px-4 py-2 text-sm font-mono text-gray-600 max-w-[140px] truncate" :title="passwordsByConcessionarioId[c.id] || ''">{{ passwordsByConcessionarioId[c.id] || '—' }}</td>
           </tr>
         </tbody>
       </table>
@@ -67,6 +69,17 @@
             <div>
               <label class="block text-sm font-medium text-gray-700">Email *</label>
               <input v-model="form.email" type="email" required class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+            </div>
+            <div v-if="!editing">
+              <label class="block text-sm font-medium text-gray-700">Password (opzionale)</label>
+              <input v-model="form.password" type="password" autocomplete="new-password" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm" placeholder="Lascia vuoto per generare automaticamente" />
+            </div>
+            <div v-if="editing && editing.user_id" class="md:col-span-2 lg:col-span-3">
+              <label class="block text-sm font-medium text-gray-700">Password account (visibile solo se creata/impostata in questa sessione)</label>
+              <p v-if="passwordsByConcessionarioId[editing.id]" class="mt-1 p-2 bg-gray-100 rounded font-mono text-sm break-all">{{ passwordsByConcessionarioId[editing.id] }}</p>
+              <p v-else class="mt-1 text-sm text-gray-500">Non disponibile (non è stata creata in questa sessione). Usa «Nuova password» sotto per impostarne una.</p>
+              <label class="block text-sm font-medium text-gray-700 mt-2">Nuova password (opzionale, lascia vuoto per non cambiare)</label>
+              <input v-model="form.newPassword" type="password" autocomplete="new-password" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm max-w-xs" placeholder="Min. 6 caratteri" />
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700">Ragione sociale</label>
@@ -103,6 +116,36 @@
               </div>
             </div>
             <div class="md:col-span-2 lg:col-span-3 text-sm font-semibold text-gray-700 border-b border-gray-200 pb-1 mt-2">Indirizzo</div>
+            <div class="md:col-span-2 lg:col-span-3 rounded-lg border border-dashed border-[#90c149]/70 bg-[#90c149]/5 p-3 space-y-2">
+              <p class="text-sm font-medium text-gray-800">Precompila da cache Google (solo indirizzo)</p>
+              <p class="text-xs text-gray-600">Ricerca in <code class="bg-white px-1 rounded text-[11px]">google_places_cache</code>. «Applica» salva subito su questo concessionario via, CAP, comune, provincia, regione.</p>
+              <div class="flex flex-wrap gap-2 items-end">
+                <div class="flex-1 min-w-[160px]">
+                  <label class="block text-xs font-medium text-gray-600">Cerca (nome attività)</label>
+                  <input v-model="autofillQ" type="text" class="mt-0.5 block w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" placeholder="es. nome su Google" @keydown.enter.prevent="runAutofillSearch" />
+                </div>
+                <div class="w-36">
+                  <label class="block text-xs font-medium text-gray-600">Città (opz.)</label>
+                  <input v-model="autofillCitta" type="text" class="mt-0.5 block w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" placeholder="filtro" />
+                </div>
+                <button type="button" class="px-3 py-1.5 bg-white border border-gray-300 rounded-md text-sm font-medium hover:bg-gray-50 disabled:opacity-50" :disabled="autofillLoading" @click="runAutofillSearch">
+                  {{ autofillLoading ? '…' : 'Cerca' }}
+                </button>
+              </div>
+              <p v-if="!editing" class="text-xs text-amber-700">Salva prima il concessionario, poi riapri «Modifica» per applicare dalla cache.</p>
+              <p v-if="autofillError" class="text-xs text-red-600">{{ autofillError }}</p>
+              <ul v-if="autofillResults.length" class="max-h-40 overflow-y-auto divide-y divide-gray-200 border border-gray-200 rounded-md bg-white text-sm">
+                <li v-for="r in autofillResults" :key="r.cache_id" class="px-2 py-2 flex justify-between gap-2 items-start">
+                  <div class="min-w-0">
+                    <div class="font-medium text-gray-900 truncate">{{ r.label }}</div>
+                    <div class="text-xs text-gray-500">{{ r.subtitle }}</div>
+                  </div>
+                  <button type="button" class="shrink-0 text-[#90c149] text-xs font-semibold hover:underline disabled:opacity-50" :disabled="!editing || autofillApplyLoading" @click="applyAutofillFromCache(r)">
+                    Applica
+                  </button>
+                </li>
+              </ul>
+            </div>
             <div class="md:col-span-2">
               <label class="block text-sm font-medium text-gray-700">Via / Indirizzo</label>
               <input v-model="form.via" type="text" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm" placeholder="Via" />
@@ -153,21 +196,18 @@
             <div v-else-if="editing" class="rounded bg-gray-50 p-3 text-sm text-gray-500">
               Nessun account di accesso collegato (user_id assente).
             </div>
+            <div v-if="createdPassword" class="md:col-span-2 lg:col-span-3 rounded-lg bg-green-50 border border-green-200 p-4">
+              <p class="text-sm font-medium text-green-800">Concessionario creato. Nessuna email inviata.</p>
+              <p class="text-sm text-green-700 mt-1">Password account (copia e conserva):</p>
+              <p class="mt-2 p-3 bg-white rounded border border-green-200 font-mono text-sm break-all select-all">{{ createdPassword }}</p>
+              <button type="button" class="mt-3 px-4 py-2 bg-[#90c149] text-white rounded-md text-sm font-medium" @click="closeFormAfterCreate()">Chiudi</button>
+            </div>
           </div>
-          <div class="mt-6 flex justify-end gap-2">
+          <div v-if="!createdPassword" class="mt-6 flex justify-end gap-2">
             <button type="button" class="px-4 py-2 border border-gray-300 rounded-md text-sm" @click="showModal = false">Annulla</button>
             <button type="submit" class="px-4 py-2 bg-[#90c149] text-white rounded-md text-sm font-medium">Salva</button>
           </div>
         </form>
-      </div>
-    </div>
-
-    <div v-if="createdPassword" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" @click.self="createdPassword = null">
-      <div class="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
-        <p class="text-gray-800 font-medium">Concessionario creato con account di accesso</p>
-        <p class="text-sm text-gray-600 mt-2">Nessuna email è stata inviata all’indirizzo del concessionario. Password temporanea (copia e conserva o inviala a info@prontomoto.it):</p>
-        <p class="mt-2 p-3 bg-gray-100 rounded font-mono text-sm break-all">{{ createdPassword }}</p>
-        <button type="button" class="mt-4 px-4 py-2 bg-[#90c149] text-white rounded-md text-sm font-medium" @click="createdPassword = null">OK</button>
       </div>
     </div>
 
@@ -189,6 +229,7 @@
 
 <script setup>
 const props = defineProps({ token: { type: String, default: '' } })
+const supabase = useSupabaseClient()
 const list = ref([])
 const searchQuery = ref('')
 const loading = ref(true)
@@ -207,11 +248,19 @@ const listFiltered = computed(() => {
 })
 const toDelete = ref(null)
 const deleteAlsoAccount = ref(false)
+const passwordsByConcessionarioId = ref({})
 const form = ref({
-  nome: '', email: '', citta: '', provincia: '', telefono: '', prefisso_telefono: '',
+  nome: '', email: '', password: '', newPassword: '', citta: '', provincia: '', telefono: '', prefisso_telefono: '',
   ragione_sociale: '', status: 'pending', tipo_concessionario: '', via: '', cap: '',
   numero_civico: '', regione: '', marche_ufficiali: []
 })
+const autofillQ = ref('')
+const autofillCitta = ref('')
+const autofillResults = ref([])
+const autofillLoading = ref(false)
+const autofillApplyLoading = ref(false)
+const autofillError = ref('')
+
 const marcheList = ref([])
 const regioniItaliane = [
   'Abruzzo', 'Basilicata', 'Calabria', 'Campania', 'Emilia-Romagna', 'Friuli-Venezia Giulia',
@@ -341,14 +390,81 @@ async function load() {
   }
 }
 
+function resetAutofill () {
+  autofillQ.value = ''
+  autofillCitta.value = ''
+  autofillResults.value = []
+  autofillError.value = ''
+}
+
+async function runAutofillSearch () {
+  autofillError.value = ''
+  const { data: { session } } = await supabase.auth.getSession()
+  const token = session?.access_token ?? props.token
+  if (!token) {
+    autofillError.value = 'Sessione non valida'
+    return
+  }
+  autofillLoading.value = true
+  try {
+    const res = await $fetch('/api/admin/places-autofill/search', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: { q: autofillQ.value, citta: autofillCitta.value || undefined }
+    })
+    autofillResults.value = res.results || []
+    if (res.message && autofillResults.value.length === 0) autofillError.value = res.message
+  } catch (e) {
+    autofillResults.value = []
+    autofillError.value = e?.data?.statusMessage || e?.message || 'Errore ricerca'
+  } finally {
+    autofillLoading.value = false
+  }
+}
+
+async function applyAutofillFromCache (row) {
+  if (!editing.value?.id) return
+  autofillError.value = ''
+  const { data: { session } } = await supabase.auth.getSession()
+  const token = session?.access_token ?? props.token
+  if (!token) {
+    autofillError.value = 'Sessione non valida'
+    return
+  }
+  autofillApplyLoading.value = true
+  try {
+    const res = await $fetch('/api/admin/places-autofill/apply', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: { concessionario_id: editing.value.id, cache_id: row.cache_id }
+    })
+    const d = res.data || res.geo
+    if (d) {
+      form.value.via = d.via || ''
+      form.value.cap = d.cap || ''
+      form.value.citta = d.citta || ''
+      form.value.provincia = d.provincia || ''
+      form.value.regione = d.regione || ''
+      form.value.numero_civico = d.numero_civico || ''
+    }
+  } catch (e) {
+    autofillError.value = e?.data?.statusMessage || e?.message || 'Errore applicazione'
+  } finally {
+    autofillApplyLoading.value = false
+  }
+}
+
 function openForm(item = null) {
   editing.value = item
+  resetAutofill()
   if (marcheList.value.length === 0) loadMarche()
   if (item) {
     const marcheUff = Array.isArray(item.marche_ufficiali) ? item.marche_ufficiali : []
     form.value = {
       nome: item.nome || '',
       email: item.email || '',
+      password: '',
+      newPassword: '',
       citta: item.citta || '',
       provincia: item.provincia || '',
       telefono: item.telefono || '',
@@ -364,7 +480,7 @@ function openForm(item = null) {
     }
   } else {
     form.value = {
-      nome: '', email: '', citta: '', provincia: '', telefono: '', prefisso_telefono: '',
+      nome: '', email: '', password: '', newPassword: '', citta: '', provincia: '', telefono: '', prefisso_telefono: '',
       ragione_sociale: '', status: 'pending', tipo_concessionario: '', via: '', cap: '',
       numero_civico: '', regione: '', marche_ufficiali: []
     }
@@ -374,22 +490,31 @@ function openForm(item = null) {
 
 const createdPassword = ref(null)
 
+function closeFormAfterCreate() {
+  createdPassword.value = null
+  showModal.value = false
+}
+
 async function save() {
-  if (!props.token) return
+  const { data: { session } } = await supabase.auth.getSession()
+  const token = session?.access_token ?? props.token
+  if (!token) {
+    alert('Sessione scaduta. Effettua di nuovo l\'accesso.')
+    return
+  }
+  const authHeaders = { Authorization: `Bearer ${token}` }
   try {
     const body = { ...form.value }
     if (editing.value) {
-      await $fetch(`/api/admin/concessionario/${editing.value.id}`, { method: 'PUT', headers: headers(), body })
+      await $fetch(`/api/admin/concessionario/${editing.value.id}`, { method: 'PUT', headers: authHeaders, body })
+      if (body.newPassword?.trim()) passwordsByConcessionarioId.value[editing.value.id] = body.newPassword.trim()
       createdPassword.value = null
       showModal.value = false
     } else {
-      const res = await $fetch('/api/admin/concessionario', { method: 'POST', headers: headers(), body })
-      createdPassword.value = res?.generatedPassword || null
-      if (createdPassword.value) {
-        showModal.value = false
-      } else {
-        showModal.value = false
-      }
+      const res = await $fetch('/api/admin/concessionario', { method: 'POST', headers: authHeaders, body })
+      const pwd = res?.generatedPassword ?? body.password ?? null
+      createdPassword.value = pwd
+      if (pwd && res?.id) passwordsByConcessionarioId.value[res.id] = pwd
     }
     await load()
   } catch (e) {

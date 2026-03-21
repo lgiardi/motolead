@@ -21,7 +21,7 @@ const props = defineProps<{
     marca: string
     modello: string
     allestimento: string
-    citta: string
+    provincia: string
   }
   stats: {
     categorie: { name: string; count: number }[]
@@ -29,7 +29,7 @@ const props = defineProps<{
     marche: { name: string; count: number }[]
     modelli: { name: string; count: number }[]
     allestimenti: { name: string; count: number }[]
-    citta: { name: string; count: number }[]
+    provincie: { name: string; count: number }[]
   }
   loadingStats?: boolean
 }>()

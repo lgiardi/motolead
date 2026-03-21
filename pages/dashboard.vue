@@ -7,30 +7,7 @@
 
     <!-- Dashboard Content -->
     <div v-else>
-      <!-- Header -->
-      <header class="bg-white shadow">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="flex justify-between items-center py-6">
-            <div class="flex items-center">
-              <NuxtLink to="/" class="text-2xl font-bold text-gray-900">
-                ← ProntoMoto
-              </NuxtLink>
-            </div>
-            
-            <div class="flex items-center space-x-4">
-              <span class="text-gray-700">
-                Dashboard {{ userType === 'concessionario' ? 'Concessionario' : 'Cliente' }}
-              </span>
-              <button
-                @click="handleLogout"
-                class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <AppHeader variant="user" />
 
       <!-- Main Content -->
       <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">

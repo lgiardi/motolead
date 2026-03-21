@@ -102,9 +102,9 @@
                 <span class="text-[13px] font-semibold text-slate-800">Tutta Italia</span>
                 <span class="text-[11px] font-bold mt-1" :class="selected.provincia === '' ? 'text-[#8abf44]' : 'text-slate-400'">tutte le offerte</span>
               </button>
-              <button v-for="cit in currentStats.citta" :key="cit.name" type="button" class="flex flex-col items-start px-4 py-3 rounded-xl border-2 transition-all text-left" :class="selected.provincia === cit.name ? 'border-[#8abf44] bg-[rgba(138,191,68,0.07)]' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'" @click="selected.provincia = cit.name">
+              <button v-for="cit in (currentStats.provincie || [])" :key="cit.name" type="button" class="flex flex-col items-start px-4 py-3 rounded-xl border-2 transition-all text-left" :class="selected.provincia === cit.name ? 'border-[#8abf44] bg-[rgba(138,191,68,0.07)]' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'" @click="selected.provincia = cit.name">
                 <span class="text-[13px] font-semibold text-slate-800">{{ cit.name }}</span>
-                <span v-if="cit.count" class="text-[11px] font-bold mt-1" :class="selected.provincia === cit.name ? 'text-[#8abf44]' : 'text-slate-400'">{{ cit.count }} offerte</span>
+                <span v-if="cit.count != null && cit.count > 0" class="text-[11px] font-bold mt-1" :class="selected.provincia === cit.name ? 'text-[#8abf44]' : 'text-slate-400'">{{ cit.count }} offerte</span>
               </button>
             </div>
           </div>

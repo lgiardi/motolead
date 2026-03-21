@@ -1,9 +1,8 @@
 import { getSupabaseServiceClient } from '~/server/utils/supabase'
 
-const supabaseAdmin = getSupabaseServiceClient()
-
 export default defineEventHandler(async (event) => {
   try {
+    const supabaseAdmin = getSupabaseServiceClient()
     console.log('🚀 API add-moto chiamata')
     const body = await readBody(event)
     console.log('📝 Body ricevuto:', body)
@@ -129,10 +128,12 @@ export default defineEventHandler(async (event) => {
     // Filtra colori vuoti
     colori = colori.filter((c: string) => c && c.trim() !== '')
 
-    // Normalizza stato_consegna
-    const statoConsegna = motoData.stato_consegna || 'ordinabili'
-    if (!['in_pronta_consegna', 'in_arrivo', 'ordinabili'].includes(statoConsegna)) {
-      console.warn('⚠️ Stato consegna non valido, uso default "ordinabili"')
+    // Normalizza stato_consegna (obbligo valore ammesso da DB / UI)
+    const statiValidi = ['in_pronta_consegna', 'in_arrivo', 'ordinabili'] as const
+    let statoConsegna = motoData.stato_consegna || 'ordinabili'
+    if (!statiValidi.includes(statoConsegna)) {
+      console.warn('⚠️ Stato consegna non valido, uso "ordinabili":', statoConsegna)
+      statoConsegna = 'ordinabili'
     }
 
     // Normalizza data_arrivo (solo se stato è "in_arrivo")

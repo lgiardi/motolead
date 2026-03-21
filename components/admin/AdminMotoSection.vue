@@ -90,7 +90,24 @@
             <div class="md:col-span-2 lg:col-span-3 text-sm font-semibold text-gray-700 border-b border-gray-200 pb-1">Identificativi</div>
             <div>
               <label class="block text-sm font-medium text-gray-700">Marca *</label>
-              <input v-model="form.marca" type="text" required class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+              <select
+                v-model="form.marca"
+                required
+                class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm bg-white"
+              >
+                <option value="" disabled>Seleziona marca</option>
+                <option
+                  v-for="opt in marcaSelectOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </option>
+              </select>
+              <p v-if="marcheLoadError" class="mt-1 text-xs text-red-600">{{ marcheLoadError }}</p>
+              <p v-else-if="!marcheLoading && marcheList.length === 0" class="mt-1 text-xs text-amber-700">
+                Nessuna marca in anagrafica. Aggiungile nella sezione <strong>Marche</strong> dell’admin.
+              </p>
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700">Modello *</label>
@@ -220,6 +237,9 @@
 
 <script setup>
 const props = defineProps({ token: { type: String, default: '' } })
+const marcheList = ref([])
+const marcheLoading = ref(false)
+const marcheLoadError = ref('')
 const list = ref([])
 const searchQuery = ref('')
 const total = ref(0)
@@ -256,6 +276,27 @@ function getDefaultForm() {
 }
 
 const form = ref(getDefaultForm())
+
+/** Opzioni select marca da tabella `marche`; include valore attuale se non più in elenco */
+const marcaSelectOptions = computed(() => {
+  const seen = new Set()
+  const opts = []
+  const sorted = [...marcheList.value].sort((a, b) =>
+    String(a.marca || a.nome || '').localeCompare(String(b.marca || b.nome || ''), 'it', { sensitivity: 'base' })
+  )
+  for (const r of sorted) {
+    const v = String(r.marca || r.nome || '').trim()
+    if (!v || seen.has(v)) continue
+    seen.add(v)
+    opts.push({ value: v, label: v })
+  }
+  const cur = String(form.value?.marca || '').trim()
+  if (cur && !seen.has(cur)) {
+    opts.unshift({ value: cur, label: `${cur} (non in elenco)` })
+  }
+  return opts
+})
+
 const uploadingCover = ref(false)
 const uploadCoverError = ref('')
 const uploadingGallery = ref(false)
@@ -267,6 +308,21 @@ const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize))
 
 function headers() {
   return props.token ? { Authorization: `Bearer ${props.token}` } : {}
+}
+
+async function loadMarche() {
+  if (!props.token) return
+  marcheLoading.value = true
+  marcheLoadError.value = ''
+  try {
+    const rows = await $fetch('/api/admin/marche', { headers: headers() })
+    marcheList.value = Array.isArray(rows) ? rows : []
+  } catch (e) {
+    marcheList.value = []
+    marcheLoadError.value = e?.data?.statusMessage || e?.message || 'Impossibile caricare le marche'
+  } finally {
+    marcheLoading.value = false
+  }
 }
 
 async function load() {
@@ -296,6 +352,7 @@ async function openForm(item = null) {
   editing.value = item
   uploadCoverError.value = ''
   uploadGalleryError.value = ''
+  loadMarche()
   if (item?.id) {
     try {
       const full = await $fetch(`/api/admin/moto/${item.id}`, { headers: headers() })
@@ -389,5 +446,10 @@ async function doDelete() {
   }
 }
 
-watch(() => props.token, (t) => { if (t) load() }, { immediate: true })
+watch(() => props.token, (t) => {
+  if (t) {
+    load()
+    loadMarche()
+  }
+}, { immediate: true })
 </script>

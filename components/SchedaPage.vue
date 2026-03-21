@@ -11,8 +11,8 @@
 
         <!-- Logo -->
         <NuxtLink to="/" class="shrink-0">
-          <img src="/logo_prontomoto_test.svg" alt="ProntoMoto" class="h-7" onerror="this.style.display='none'">
-          <span class="font-extrabold text-slate-900 text-lg" style="display:none">ProntoMoto</span>
+          <AppLogo />
+          <span class="font-extrabold text-slate-900 text-lg" style="display:none">Motodeep</span>
         </NuxtLink>
 
         <!-- Filtri chip -->
@@ -27,7 +27,7 @@
         <!-- Geo pill -->
         <div v-if="moto" class="shrink-0 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-full text-[11px] font-bold text-slate-700 hidden md:flex items-center gap-1.5 whitespace-nowrap">
           <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-          {{ moto.cittaSelezionata || 'Italia' }}
+          {{ geoLabel || 'Italia' }}
         </div>
       </div>
       <!-- Riga stepper funnel -->
@@ -84,7 +84,7 @@
         <div>
           <h1 class="font-app text-[22px] font-extrabold text-slate-900 leading-tight tracking-tight">
             {{ moto.marca }} {{ moto.modello }}
-            <span class="text-base font-medium text-slate-400 ml-1">nuova{{ moto.cittaSelezionata ? ` a ${moto.cittaSelezionata}` : '' }}</span>
+            <span class="text-base font-medium text-slate-400 ml-1">nuova{{ geoLabel ? ` in ${geoLabel}` : '' }}</span>
           </h1>
           <p class="text-[11px] font-medium text-slate-400 mt-0.5">
             {{ moto.allestimento ? `${moto.allestimento} · ` : '' }}{{ moto.categoria }} · Moto nuova
@@ -124,8 +124,8 @@
             <li><NuxtLink to="/" class="hover:text-[#8abf44] font-medium">Home</NuxtLink></li>
             <span class="text-slate-300">/</span>
             <li><NuxtLink :to="`/${categoriaSlug}`" class="hover:text-[#8abf44] font-medium">{{ moto.categoria }}</NuxtLink></li>
-            <span v-if="moto.cittaSelezionata" class="text-slate-300">/</span>
-            <li v-if="moto.cittaSelezionata"><NuxtLink :to="`/?citta=${moto.cittaSelezionata}`" class="hover:text-[#8abf44] font-medium">{{ moto.cittaSelezionata }}</NuxtLink></li>
+            <span v-if="geoLabel" class="text-slate-300">/</span>
+            <li v-if="geoLabel"><NuxtLink :to="`/?provincia=${encodeURIComponent(geoLabel)}`" class="hover:text-[#8abf44] font-medium">{{ geoLabel }}</NuxtLink></li>
             <span class="text-slate-300">/</span>
             <li><span class="font-semibold text-slate-900">{{ moto.marca }} {{ moto.modello }}</span></li>
           </ol>
@@ -140,7 +140,7 @@
             </span>
             <h2 class="font-app text-[22px] font-extrabold text-slate-900 leading-none tracking-tight">
               {{ dealersFiltrati.length }} {{ dealersFiltrati.length === 1 ? 'Offerta Attiva' : 'Offerte Attive' }}
-              {{ moto.cittaSelezionata ? `nella provincia di ${moto.cittaSelezionata}` : 'in Italia' }}
+              {{ geoLabel ? `nella zona di ${geoLabel}` : 'in Italia' }}
             </h2>
           </div>
         </div>
@@ -224,14 +224,35 @@ const route = useRoute()
 const chipFilters = ref({ tipologia: '', stock: '', servizi: '' })
 const selectedIds = ref<string[]>([])
 
-// Base: rivenditori collegati a questa moto. Se è selezionata una città (es. Genova), mostriamo solo
-// quelli in quella città, così il numero offerte coincide con la lista (es. 89 e non 146).
+const geoLabel = computed(() => {
+  const v = props.moto
+  if (!v) return ''
+  return ((v.provinciaSelezionata || v.cittaSelezionata || '') as string).toString().trim()
+})
+
+const locationMatchesFilter = (concessionario: any, filtro: string) => {
+  const q = (filtro || '').toString().trim().toLowerCase()
+  if (!q) return true
+  const citta = (concessionario.citta || '').toString().trim().toLowerCase()
+  const comune = (concessionario.comune || '').toString().trim().toLowerCase()
+  const provincia = (concessionario.provincia || '').toString().trim().toLowerCase()
+  const regione = (concessionario.regione || '').toString().trim().toLowerCase()
+  if (q.length === 2 && /^[a-z]{2}$/.test(q)) {
+    const sigla = provincia.replace(/\s/g, '').toUpperCase()
+    if (sigla === q.toUpperCase()) return true
+  }
+  return citta === q || comune === q || provincia === q
+    || citta.includes(q) || comune.includes(q) || provincia.includes(q)
+    || (regione && (regione === q || regione.includes(q)))
+}
+
+// Base: rivenditori collegati a questa moto. Con filtro geografico, stessa logica della lista home.
 const rivenditoriCollegati = computed(() => {
   const raw = props.moto?.concessionari
   const tutti = Array.isArray(raw) ? raw : []
-  const citta = (props.moto?.cittaSelezionata || '').trim()
-  if (!citta) return tutti
-  return tutti.filter((d: any) => (d.citta || '').toLowerCase() === citta.toLowerCase())
+  const filtro = geoLabel.value
+  if (!filtro) return tutti
+  return tutti.filter((d: any) => locationMatchesFilter(d, filtro))
 })
 
 const dealerCounts = computed(() => {
@@ -313,7 +334,7 @@ function goToPreventivo() {
     allestimento: props.moto.allestimento,
     immagine: props.moto.immagineCopertina,
     prezzo: props.moto.prezzo,
-    citta: props.moto.cittaSelezionata,
+    citta: geoLabel.value || props.moto.cittaSelezionata,
     categoriaSlug: props.categoriaSlug,
     slug: route.params.slug,
     dealers: dealers.map((d: any) => ({
