@@ -1,5 +1,6 @@
 import { requireSuperadmin } from '~/server/utils/adminAuth'
 import { getSupabaseServiceClient } from '~/server/utils/supabase'
+import { parseColoriCatalogo } from '~/server/utils/parseColoriCatalogo'
 
 const NUMERIC_KEYS = new Set([
   'cilindrata', 'prezzo', 'potenza', 'peso_a_secco', 'peso_in_ordine_di_marcia',
@@ -12,7 +13,8 @@ const STRING_KEYS = new Set([
   'marca', 'modello', 'allestimento', 'categoria', 'alimentazione', 'trasmissione', 'frizione',
   'freno_anteriore', 'freno_posteriore', 'abs', 'ruota_anteriore', 'ruota_posteriore', 'tipo_ruote',
   'garanzia', 'optional', 'link', 'configurazione_cilindri', 'disposizione_cilindri',
-  'inclinazione_cilindri', 'inclinazione_cilindri_av', 'raffreddamento', 'immagine_copertina'
+  'inclinazione_cilindri', 'inclinazione_cilindri_av', 'raffreddamento', 'immagine_copertina',
+  'descrizione_scheda'
 ])
 
 function parseGallery(v: unknown): string[] | null {
@@ -45,6 +47,10 @@ export default defineEventHandler(async (event) => {
   }
   if (body.is_disponibile !== undefined) updates.is_disponibile = !!body.is_disponibile
   if (body.is_promozione !== undefined) updates.is_promozione = !!body.is_promozione
+  if (body.colori !== undefined) {
+    const parsed = parseColoriCatalogo(body.colori)
+    if (parsed !== undefined) updates.colori = parsed
+  }
   if (Object.keys(updates).length === 0) {
     throw createError({ statusCode: 400, statusMessage: 'Nessun campo da aggiornare' })
   }

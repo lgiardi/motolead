@@ -9,6 +9,9 @@
 </template>
 
 <script setup lang="ts">
+import { watch } from 'vue'
+import { titoloSidebarH1 } from '~/utils/schedaTitoli'
+
 const route = useRoute()
 
 const moto = ref<any>(null)
@@ -22,7 +25,7 @@ const backUrl = computed(() => {
 
 const categoriaSlug = computed(() => String(route.params.categoria))
 
-onMounted(async () => {
+async function loadMotoScheda () {
   loading.value = true
   errorMsg.value = null
   try {
@@ -48,21 +51,39 @@ onMounted(async () => {
     })
     if ((response as any)?.error) {
       errorMsg.value = (response as any).message || 'Moto non trovata'
+      moto.value = null
       return
     }
     moto.value = response
   } catch (err: any) {
     errorMsg.value = err?.data?.statusMessage || err?.message || 'Errore nel caricamento della moto'
+    moto.value = null
   } finally {
     loading.value = false
   }
+}
+
+onMounted(() => {
+  loadMotoScheda()
 })
+
+// Stesso `[slug].vue`: senza watch, navigando tra moto (stesso layout) Vue riusa il componente e resta la scheda precedente.
+watch(
+  () => [
+    route.params.categoria,
+    route.params.slug,
+    route.query.id
+  ].join('|'),
+  () => {
+    loadMotoScheda()
+  }
+)
 
 // SEO dinamico
 useHead(() => {
   if (!moto.value) return {}
   const geoLabel = (moto.value.provinciaSelezionata || moto.value.cittaSelezionata || '').toString().trim()
-  const title = `${moto.value.marca} ${moto.value.modello}${moto.value.allestimento ? ' ' + moto.value.allestimento : ''} nuova${geoLabel ? ' in ' + geoLabel : ''} | ProntoMoto`
+  const title = `${titoloSidebarH1(moto.value.marca, moto.value.modello, geoLabel || null)} | ProntoMoto`
   const description = `Confronta le offerte dei rivenditori per la ${moto.value.marca} ${moto.value.modello} nuova${geoLabel ? ' in ' + geoLabel : ''}. Pronta consegna, promozioni e preventivi in un click.`
   const image = moto.value.immagineCopertina || ''
   const dealers = moto.value.concessionari || []

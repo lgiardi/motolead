@@ -4,16 +4,23 @@ import { normalizeImageUrl, normalizeImageUrls } from '~/server/utils/normalizeI
 import {
   CONCESSIONARI_COLS_LISTA_MOTO,
   buildVenditoreSoloOrdinazioneCard,
+  concessionarioIdoneoVenditaMoto,
   fetchAllActiveConcessionariForMarcheScan,
-  groupConcessionariByMarche
+  fetchSedeVenditaFlagsForConcessionari,
+  groupConcessionariByMarcheVendita,
+  normalizeMarcaKey
 } from '~/server/utils/concessionariPerMarcaAttivi'
+import { fetchCategoriaNomeToSlugMap, categoryToSlugWithMap } from '~/server/utils/categorieMotoHelpers'
+import { provinciaItalianaToSigla } from '~/utils/italianProvinciaToRegione'
+import { sitoWebFallbackDaConcessionario } from '~/server/utils/sitoWebConcessionario'
 
-/** Filtro geografico concessionari per `.or()` PostgREST (senza modulo esterno). */
+/** Filtro geografico: anche nome completo (es. Genova) → sigla GE per `provincia.eq.`. */
 function buildConcessionariGeoOrString (likePattern: string, rawInput: string): string {
   const parts = [`citta.ilike.${likePattern}`, `provincia.ilike.${likePattern}`]
-  const sigla = rawInput.replace(/\s/g, '').toUpperCase()
-  if (sigla.length === 2 && /^[A-Z]{2}$/.test(sigla)) {
-    parts.push(`provincia.eq.${sigla}`)
+  const resolved =
+    provinciaItalianaToSigla(rawInput) || rawInput.replace(/\s/g, '').toUpperCase()
+  if (resolved && resolved.length === 2 && /^[A-Z]{2}$/.test(resolved)) {
+    parts.push(`provincia.eq.${resolved}`)
   }
   return parts.join(',')
 }
@@ -98,22 +105,34 @@ function linkColoriNomi (item: any): string[] {
   return []
 }
 
-const categoryToSlug = (categoria: string): string => {
-  if (!categoria) return 'moto'
-  const categoryMap: Record<string, string> = {
-    'Naked': 'naked',
-    'Scooter Ruote alte': 'scooter',
-    'Scooter Ruote basse': 'scooter',
-    'Turismo': 'turismo',
-    'Sportive': 'sportive',
-    'Enduro Stradale': 'enduro',
-    'Adventure': 'adventure',
-    'Cruiser': 'cruiser',
-    'Touring': 'touring',
-    'Altro': 'moto',
-    'Moto': 'moto'
+/** Colori catalogo su riga `moto.colori` (admin: { nome, hex }[]), non dai concessionari */
+function motoCatalogoColoriRows (raw: any): Array<{ nome: string; hex?: string }> {
+  if (raw == null || raw === '') return []
+  let arr = raw
+  if (typeof raw === 'string') {
+    try {
+      arr = JSON.parse(raw)
+    } catch {
+      return []
+    }
   }
-  return categoryMap[categoria] || categoria.toLowerCase().replace(/\s+/g, '-')
+  if (!Array.isArray(arr)) return []
+  const out: Array<{ nome: string; hex?: string }> = []
+  for (const c of arr) {
+    if (typeof c === 'string') {
+      const t = c.trim()
+      if (t) out.push({ nome: t })
+      continue
+    }
+    if (c && typeof c === 'object') {
+      const nome = (c.nome || c.name || '').toString().trim()
+      if (!nome) continue
+      const hexRaw = (c.hex || '').toString().trim()
+      const hex = hexRaw && /^#?[0-9a-fA-F]{3,8}$/.test(hexRaw) ? (hexRaw.startsWith('#') ? hexRaw : `#${hexRaw}`) : undefined
+      out.push(hex ? { nome, hex } : { nome })
+    }
+  }
+  return out
 }
 
 const slugify = (value: any): string =>
@@ -144,6 +163,10 @@ const allestimentoMatches = (motoVal: unknown, filterVal: string) => {
 }
 
 function enrichConcessionarioPerListing (conc: any) {
+  const sito =
+    sitoWebFallbackDaConcessionario(conc as Record<string, unknown>) ||
+    (conc.sito_web && String(conc.sito_web).trim()) ||
+    null
   return {
     ...conc,
     citta: conc.citta,
@@ -152,7 +175,12 @@ function enrichConcessionarioPerListing (conc: any) {
     cap: conc.cap || null,
     telefono: conc.telefono || null,
     email: conc.email || null,
-    sito_web: null,
+    sito_web: sito,
+    fonti_marca_sito:
+      conc.fonti_marca_sito && typeof conc.fonti_marca_sito === 'object'
+        ? conc.fonti_marca_sito
+        : (conc.fonti_marca_sito ?? null),
+    url_scheda_honda_it: conc.url_scheda_honda_it ?? null,
     rating_medio: null,
     numero_recensioni: 0,
     google_place_id: null,
@@ -204,7 +232,6 @@ export default defineEventHandler(async (event) => {
         return empty
       }
 
-      let cityMotoIds: string[] | null = null
       // Filtro geografico: città + provincia (testo e sigla a 2 lettere). Query `citta` = alias legacy del wizard "provincia".
       const esc = locFiltro.replace(/\\/g, '\\\\').replace(/%/g, '\\%')
       const likePattern = `%${esc}%`
@@ -212,7 +239,7 @@ export default defineEventHandler(async (event) => {
       const { data: concForCity, error: concCityError } = await supabaseService
         .from('concessionari')
         .select('id')
-        .eq('status', 'active')
+        .or('status.eq.active,status.eq.pending')
         .or(geoOr)
 
       if (concCityError) {
@@ -236,130 +263,22 @@ export default defineEventHandler(async (event) => {
 
       const cityConcIds = concForCity.map(c => c.id)
       geoAllowedConcIds = new Set(cityConcIds.map((id: any) => String(id)))
-      const motoIdSet = new Set<string>()
-      const concChunkSize = 200
-      for (let i = 0; i < cityConcIds.length; i += concChunkSize) {
-        const chunk = cityConcIds.slice(i, i + concChunkSize)
-        const { data: linkData, error: linkError } = await supabaseService
-          .from('moto_concessionari')
-          .select('moto_id, disponibile')
-          .in('concessionario_id', chunk)
-        if (linkError) {
-          throw createError({
-            statusCode: 500,
-            statusMessage: 'Errore del server durante il recupero collegamenti moto-concessionari.',
-            data: linkError.message
-          })
-        }
-        if (linkData && linkData.length) {
-          // Anche disponibile=false: il modello resta in zona come “su ordinazione”
-          linkData.forEach((l) => {
-            if (l.moto_id) motoIdSet.add(String(l.moto_id))
-          })
-        }
-      }
+      /**
+       * Non restringere più le moto all’intersezione con `moto_concessionari` in zona:
+       * altrimenti modelli con link solo fuori provincia spariscono pur avendo dealer in zona
+       * che vendono la marca (righe “su ordinazione” via `groupConcessionariByMarcheVendita`).
+       * I concessionari in lista/scheda si filtrano dopo su `geoAllowedConcIds`.
+       */
+    }
 
-      cityMotoIds = Array.from(motoIdSet)
-
-      if (cityMotoIds.length === 0) {
-        const empty = {
-          data: [],
-          total: 0,
-          page: 1,
-          limit,
-          hasMore: false
-        }
-        return empty
-      }
-
-      // Filtra moto per gli altri filtri usando solo le moto della città
-      let matchedIds: string[] | null = null
-      const idsChunkSize = 150
-      const computedIds: string[] = []
-      for (let i = 0; i < cityMotoIds.length; i += idsChunkSize) {
-        const chunk = cityMotoIds.slice(i, i + idsChunkSize)
-        const { data: motoChunk, error: motoChunkError } = await supabase
-          .from('moto')
-          .select('id, marca, modello, allestimento, categoria, cilindrata, is_disponibile')
-          .in('id', chunk)
-          .eq('is_disponibile', true)
-        if (motoChunkError) {
-          throw createError({
-            statusCode: 500,
-            statusMessage: 'Errore del server durante il recupero moto.',
-            data: motoChunkError.message
-          })
-        }
-        if (motoChunk && motoChunk.length) {
-          motoChunk.forEach(m => {
-            if (categoria && m.categoria !== categoria) return
-            if (hasCilindrataFilter) {
-              const normalized = normalizeCilindrata(m.cilindrata, m.modello)
-              if (normalized !== cilindrataFilter) return
-            }
-            if (marca && m.marca !== marca) return
-            if (modello && m.modello !== modello) return
-            if (allestimento && !allestimentoMatches(m.allestimento, allestimento)) return
-            computedIds.push(String(m.id))
-          })
-        }
-      }
-      computedIds.sort()
-      matchedIds = computedIds
-
-      count = matchedIds.length
-
-      const pageIds = matchedIds.slice(offset, offset + limit)
-      if (pageIds.length === 0) {
-        const empty = {
-          data: [],
-          total: count,
-          page,
-          limit,
-          hasMore: false
-        }
-        return empty
-      }
-
-      const { data: pageMotos, error: pageMotosError } = await supabase
-        .from('moto')
-        .select(`
-          id,
-          marca,
-          modello,
-          allestimento,
-          categoria,
-          cilindrata,
-          prezzo,
-          immagine_copertina,
-          immagini_gallery,
-          is_disponibile,
-          is_promozione
-        `)
-        .in('id', pageIds)
-        .eq('is_disponibile', true)
-
-      if (pageMotosError) {
-        throw createError({
-          statusCode: 500,
-          statusMessage: 'Errore del server durante il recupero moto (pagina).',
-          data: pageMotosError.message
-        })
-      }
-
-      motos = (pageMotos || []).sort((a, b) => {
-        if (sortBy === 'prezzo') return (a.prezzo || 0) - (b.prezzo || 0)
-        if (sortBy === 'cilindrata') return (a.cilindrata || 0) - (b.cilindrata || 0)
-        return (a.marca || '').localeCompare(b.marca || '')
-      })
-    } else if (hasCilindrataFilter) {
+    if (hasCilindrataFilter) {
       let matchedIds: string[] | null = null
       const supabaseLimit = 1000
       let scanOffset = 0
       let hasMoreScan = true
       const computedIds: string[] = []
       while (hasMoreScan) {
-        let baseQuery = supabase
+        let baseQuery = supabaseService
           .from('moto')
           .select('id, marca, modello, allestimento, categoria, cilindrata')
           .eq('is_disponibile', true)
@@ -418,7 +337,7 @@ export default defineEventHandler(async (event) => {
         return empty
       }
 
-      const { data: pageMotos, error: pageMotosError } = await supabase
+      const { data: pageMotos, error: pageMotosError } = await supabaseService
         .from('moto')
         .select(`
           id,
@@ -431,7 +350,8 @@ export default defineEventHandler(async (event) => {
           immagine_copertina,
           immagini_gallery,
           is_disponibile,
-          is_promozione
+          is_promozione,
+          colori
         `)
         .in('id', pageIds)
         .eq('is_disponibile', true)
@@ -451,7 +371,7 @@ export default defineEventHandler(async (event) => {
       })
     } else {
       // Comportamento normale: paginazione diretta senza filtro città
-      let motosQuery = supabase
+      let motosQuery = supabaseService
         .from('moto')
         .select(`
           id,
@@ -464,7 +384,8 @@ export default defineEventHandler(async (event) => {
           immagine_copertina,
           immagini_gallery,
           is_disponibile,
-          is_promozione
+          is_promozione,
+          colori
         `, { count: 'exact' })
         .eq('is_disponibile', true)
       
@@ -553,27 +474,58 @@ export default defineEventHandler(async (event) => {
       return rows
     }
 
-    const fetchLoghi = async () => {
+    const fetchMarcheMeta = async () => {
       const { data: marcheData } = await supabaseService
         .from('marche')
         .select('marca, logo_marca')
       const map = new Map<string, string>()
+      const catalogKeys = new Set<string>()
       ;(marcheData || []).forEach((row: any) => {
-        if (row?.marca && row?.logo_marca) map.set(String(row.marca), row.logo_marca)
+        if (row?.marca) {
+          const k = normalizeMarcaKey(row.marca)
+          if (k) catalogKeys.add(k)
+          if (row?.logo_marca) map.set(String(row.marca), row.logo_marca)
+        }
       })
-      return map
+      return { marcheMap: map, marcheCatalogKeys: catalogKeys }
     }
 
-    const [linkRows, marcheMap] = await Promise.all([fetchLinks(), fetchLoghi()])
+    const [linkRows, marcheMeta] = await Promise.all([fetchLinks(), fetchMarcheMeta()])
+    const marcheMap = marcheMeta.marcheMap
+    const idoneoMarcheOpts =
+      marcheMeta.marcheCatalogKeys.size > 0
+        ? { marcheCatalogKeys: marcheMeta.marcheCatalogKeys }
+        : undefined
+
+    const marcheUnichePrefetch = [...new Set(motos.map((m: any) => m.marca).filter(Boolean))]
+    const scanRowsForSedi =
+      marcheUnichePrefetch.length > 0
+        ? await fetchAllActiveConcessionariForMarcheScan(
+          supabaseService,
+          CONCESSIONARI_COLS_LISTA_MOTO
+        )
+        : []
+
+    const concessionarioIdsFromLinks = [...new Set(linkRows.map((r: any) => r.concessionario_id).filter(Boolean))]
+    const tuttiIdsPerSedi = [
+      ...new Set([
+        ...concessionarioIdsFromLinks.map((id: any) => String(id)),
+        ...scanRowsForSedi.map((r: any) => String(r.id))
+      ])
+    ]
+    const sedeVenditaFlags = await fetchSedeVenditaFlagsForConcessionari(
+      supabaseService,
+      tuttiIdsPerSedi
+    )
 
     // Query 3: Recupera concessionari coinvolti (dopo aver ottenuto i link)
-    const concessionarioIds = [...new Set(linkRows.map((r: any) => r.concessionario_id).filter(Boolean))]
+    const concessionarioIds = concessionarioIdsFromLinks
     let concessionariById = new Map()
 
     if (concessionarioIds.length > 0) {
       const { data: concessionari, error: concError } = await supabaseService
         .from('concessionari')
-        .select('id, nome, citta, provincia, regione, telefono, email, status, ragione_sociale, cap, tipo_concessionario')
+        .select('id, nome, citta, provincia, regione, telefono, email, status, ragione_sociale, cap, tipo_concessionario, marche_ufficiali, marche_selezionate, marche_config, ruoli_per_marca, fonti_marca_sito, url_scheda_honda_it')
         .in('id', concessionarioIds)
       if (!concError && concessionari) {
         const concessionariAttivi = concessionari.filter(c => c.status === 'active')
@@ -581,12 +533,28 @@ export default defineEventHandler(async (event) => {
       }
     }
 
+    const motoMarcaById = new Map<string, string>(
+      motos.map((m: any) => [String(m.id), String(m.marca || '')])
+    )
+
     // Mappa moto_id -> concessionari (in memoria)
     const concessionariByMotoId = new Map()
     if (linkRows && linkRows.length > 0) {
       linkRows.forEach(item => {
         const conc = item.concessionario_id ? concessionariById.get(item.concessionario_id) : null
         if (!conc) return
+        if (
+          geoAllowedConcIds &&
+          !geoAllowedConcIds.has(String(item.concessionario_id))
+        ) {
+          return
+        }
+
+        const motoIdRaw = item.moto_id?.toString()
+        const marcaMoto = motoIdRaw ? motoMarcaById.get(motoIdRaw) : ''
+        if (!marcaMoto || !concessionarioIdoneoVenditaMoto(String(conc.id), conc as Record<string, unknown>, marcaMoto, sedeVenditaFlags, idoneoMarcheOpts)) {
+          return
+        }
 
         // Offerta non attiva: il concessionario resta collegato e conta come "su ordinazione" (ordinabili)
         const offertaAttiva = item.disponibile !== false && item.disponibile !== 'false' && item.disponibile !== 0
@@ -629,6 +597,8 @@ export default defineEventHandler(async (event) => {
           email: conc.email || null,
           ragione_sociale: conc.ragione_sociale || null,
           cap: conc.cap || null,
+          fonti_marca_sito: conc.fonti_marca_sito ?? null,
+          url_scheda_honda_it: conc.url_scheda_honda_it ?? null,
           stato_consegna: statoConsegna,
           test_ride: testRide,
           offerta_attiva: offertaAttiva,
@@ -648,23 +618,26 @@ export default defineEventHandler(async (event) => {
       })
     }
 
-    // Concessionari che trattano la marca ma non hanno riga moto_concessionari → “su ordinazione”
-    const marcheUniche = [...new Set(motos.map((m: any) => m.marca).filter(Boolean))]
+    // Concessionari che vendono la marca ma non hanno riga moto_concessionari → “su ordinazione”
+    const marcheUniche = marcheUnichePrefetch
     let extraDealersByMarca = new Map<string, any[]>()
-    if (marcheUniche.length) {
-      const scanRows = await fetchAllActiveConcessionariForMarcheScan(
-        supabaseService,
-        CONCESSIONARI_COLS_LISTA_MOTO
+    if (marcheUniche.length && scanRowsForSedi.length) {
+      extraDealersByMarca = groupConcessionariByMarcheVendita(
+        scanRowsForSedi,
+        marcheUniche,
+        geoAllowedConcIds,
+        sedeVenditaFlags,
+        idoneoMarcheOpts
       )
-      extraDealersByMarca = groupConcessionariByMarche(scanRows, marcheUniche, geoAllowedConcIds)
     }
     
     // Associa i concessionari alle moto
     // IMPORTANTE: Restituisci TUTTE le moto, anche quelle senza concessionari
+    const categoriaNomeToSlug = await fetchCategoriaNomeToSlugMap(supabaseService)
     const motosWithConcessionari = motos.map((moto) => {
       const motoId = moto.id.toString()
       const logoMarca = marcheMap.get(moto.marca) || null
-      const categoriaSlug = categoryToSlug(moto.categoria)
+      const categoriaSlug = categoryToSlugWithMap(moto.categoria, categoriaNomeToSlug)
       const slug = createSlug(moto.marca, moto.modello)
       const linked = (concessionariByMotoId.get(motoId) || []) as any[]
       const linkedIds = new Set(linked.map((c) => String(c.id)))
@@ -689,6 +662,7 @@ export default defineEventHandler(async (event) => {
         prezzo: moto.prezzo,
         immagineUrl: normalizeImageUrl(moto.immagine_copertina),
         immaginiGallery: normalizeImageUrls((moto as any).immagini_gallery),
+        colori_costruttore: motoCatalogoColoriRows((moto as any).colori),
         concessionariCount: concessionari.length,
         concessionari: concessionari // Array vuoto se non ci sono concessionari
       }

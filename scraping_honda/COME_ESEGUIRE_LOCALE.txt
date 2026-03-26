@@ -1,0 +1,36 @@
+Motolead — scraping Honda / moto.it in locale (con Tor)
+=========================================================
+
+1) Scarica il repo sul PC
+   git clone <URL_DEL_TUO_REPO>
+   cd motolead/scraping_honda
+
+2) Python 3.10+ e dipendenze
+   python -m pip install -r requirements.txt
+   (Su Linux/Mac a volte il comando è python3)
+
+3) TEST senza Tor (solo finché affini lo scraper):
+   python honda_main.py --no-tor --slug sh125i
+   Non usare in produzione: è connessione diretta.
+
+4) Avvia Tor Browser sul PC e lascialo aperto (porta SOCKS tipica 9150).
+
+5) Verifica che Tor sia usabile dagli script
+   python verifica_tor_prima_scraping.py
+   Deve finire con il messaggio che puoi procedere allo scraping.
+
+6) Esempi
+   - Solo Honda SH125i (prova rapida):
+     python honda_main.py --dump-json --slug sh125i
+   - CSV tutta la gamma scooter (più lenta):
+     python honda_main.py
+   - Scraper moto.it (se usi main_fast.py):
+     python main_fast.py
+
+Output: honda_scraped.csv (colonne: marca, modello, allestimento, prezzo, condizione, cilindrata, potenza_kw, potenza_cv, is_depotenziata, altezza_sella, peso_marcia, capacita_serbatoio, euro_standard). Log *.log nella stessa cartella.
+
+Note
+----
+- Variabile equivalente a --no-tor: set MOTOLEAD_SCRAPING_NO_TOR=1 (Windows: set MOTOLEAD_SCRAPING_NO_TOR=1)
+- Cloud / GitHub Codespace: spesso la rete non permette a Tor di completare il bootstrap; in quel caso usa solo il PC con Tor Browser.
+- Tor standalone su Linux usa di regola 9050/9051; il file config.py e verifica_tor provano anche 9150 (Tor Browser).

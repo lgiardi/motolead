@@ -49,8 +49,8 @@ migrations/
 data/imports/
 
 MVP_PRONTOMOTO
-# Cartella immagini scaricate (non necessaria per il progetto)
-downloaded-images/
+# Runtime Tor locale (Codespace)
+scraping_honda/.tor-runtime/
 
 # File CSV e JSON di importazione (spostati in cartelle dedicate)
 *.csv

@@ -118,6 +118,21 @@
           <div v-if="selectedMoto">
             <h2 class="text-xl font-semibold text-gray-900 mb-6">I Tuoi Dati per questa Moto</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+              <!-- Sede dell'offerta -->
+              <div v-if="sediList.length > 1" class="md:col-span-2">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Sede dell’offerta *</label>
+                <select
+                  v-model="formData.concessionario_sede_id"
+                  required
+                  class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#90c149] focus:border-transparent"
+                >
+                  <option value="" disabled>Seleziona sede</option>
+                  <option v-for="s in sediList" :key="s.id" :value="s.id">
+                    {{ sedeLabel(s) }}
+                  </option>
+                </select>
+              </div>
               
               <!-- Quantità -->
               <div>
@@ -217,49 +232,18 @@
                 <p class="text-xs text-gray-500 mt-1">Prezzo di listino: €{{ selectedMoto.prezzo?.toLocaleString() || 'N/A' }}</p>
               </div>
 
-              <!-- Promozioni -->
+              <!-- Inclusi nel prezzo -->
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-2">Promozioni</label>
-                <div class="space-y-2">
-                  <label class="flex items-center">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Inclusi nel prezzo</label>
+                <div v-if="inclusiList.length === 0" class="text-sm text-gray-500">Caricamento voci...</div>
+                <div v-else class="space-y-2">
+                  <label v-for="inc in inclusiList" :key="inc.chiave" class="flex items-center">
                     <input
-                      v-model="formData.promozioni.bollaInclusa"
+                      v-model="formData.promozioni[inc.chiave]"
                       type="checkbox"
                       class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
                     >
-                    <span class="ml-2 text-sm text-gray-700">Bolla inclusa</span>
-                  </label>
-                  <label class="flex items-center">
-                    <input
-                      v-model="formData.promozioni.messaSuStrada"
-                      type="checkbox"
-                      class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
-                    >
-                    <span class="ml-2 text-sm text-gray-700">Messa su strada gratis</span>
-                  </label>
-                  <label class="flex items-center">
-                    <input
-                      v-model="formData.promozioni.garanziaEstesa"
-                      type="checkbox"
-                      class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
-                    >
-                    <span class="ml-2 text-sm text-gray-700">Garanzia estesa 2 anni</span>
-                  </label>
-                  <label class="flex items-center">
-                    <input
-                      v-model="formData.promozioni.primaRevisione"
-                      type="checkbox"
-                      class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
-                    >
-                    <span class="ml-2 text-sm text-gray-700">Prima revisione gratis</span>
-                  </label>
-                  <label class="flex items-center">
-                    <input
-                      v-model="formData.promozioni.assicurazioneScontata"
-                      type="checkbox"
-                      class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
-                    >
-                    <span class="ml-2 text-sm text-gray-700">Assicurazione scontata</span>
+                    <span class="ml-2 text-sm text-gray-700">{{ inc.label }}</span>
                   </label>
                 </div>
               </div>
@@ -368,6 +352,10 @@ const user = ref(null)
 // Inizializza Supabase
 const supabase = useSupabaseClient()
 
+// Inclusi nel prezzo (dal DB)
+const { getInclusiNelPrezzo } = useInclusiNelPrezzo()
+const inclusiList = ref([])
+
 // Moto data
 const motos = ref([]) // Tutte le moto caricate dal server
 const filteredMotos = ref([]) // Moto filtrate dalla ricerca
@@ -377,7 +365,10 @@ const searchQuery = ref('')
 const displayedLimit = 12 // Limite di moto visualizzate
 
 // Form data
+const sediList = ref([])
+
 const formData = ref({
+  concessionario_sede_id: '',
   quantita: 1,
   colore: '', // Mantenuto per compatibilità, ma useremo colori (array)
   colori: [], // Array per selezione multipla colori
@@ -386,13 +377,7 @@ const formData = ref({
   dataArrivo: null, // Data per stato "in_arrivo"
   kmZero: false, // Campo km zero
   testRide: false, // Offri test ride (default false, true solo se il concessionario lo spunta)
-  promozioni: {
-    bollaInclusa: false,
-    messaSuStrada: false,
-    garanziaEstesa: false,
-    primaRevisione: false,
-    assicurazioneScontata: false
-  },
+  promozioni: {}, // Dinamico: { [chiave]: boolean } da inclusi_nel_prezzo
   fotoPrincipale: '',
   fotoGallery: [''],
   note: '',
@@ -408,9 +393,43 @@ const formData = ref({
   }
 })
 
+// Load inclusi e moto
+const sedeLabel = (s) => {
+  const parts = [s.nome, s.citta, s.via].filter(Boolean)
+  return parts.length ? parts.join(' — ') : s.id
+}
+
+const loadSedi = async () => {
+  try {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session?.access_token) return
+    const res = await $fetch('/api/dealer/sedi', {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    })
+    sediList.value = res?.sedi || []
+    if (sediList.value.length === 1) {
+      formData.value.concessionario_sede_id = sediList.value[0].id
+    }
+  } catch (e) {
+    console.warn('Sedi non caricate:', e)
+    sediList.value = []
+  }
+}
+
+const loadInclusi = async () => {
+  inclusiList.value = await getInclusiNelPrezzo()
+  // Inizializza formData.promozioni con tutte le chiavi a false
+  for (const inc of inclusiList.value) {
+    if (formData.value.promozioni[inc.chiave] === undefined) {
+      formData.value.promozioni[inc.chiave] = false
+    }
+  }
+}
+
 // Load motos from API
 const loadMotos = async () => {
   try {
+    await loadInclusi()
     console.log('🚀 Caricamento moto...')
     // Carica tutte le moto del catalogo (limit=10000 per ottenere tutte le moto)
     const response = await $fetch('/api/motos', {
@@ -549,6 +568,11 @@ const submitForm = async () => {
       return
     }
 
+    if (sediList.value.length > 1 && !formData.value.concessionario_sede_id) {
+      alert('Seleziona la sede per questa offerta')
+      return
+    }
+
     // Prepara i dati per l'API
     // Assicurati che l'ID sia nel formato corretto (stringa)
     const motoId = selectedMoto.value.id || selectedMoto.value._id
@@ -560,6 +584,7 @@ const submitForm = async () => {
 
     const motoData = {
       moto_id: String(motoId), // Converti esplicitamente a stringa
+      concessionario_sede_id: formData.value.concessionario_sede_id || undefined,
       prezzo_speciale: formData.value.prezzoConcessionario,
       quantita: formData.value.quantita,
       colore: formData.value.colori.length > 0 ? formData.value.colori[0] : null, // Mantenuto per compatibilità
@@ -647,7 +672,7 @@ onMounted(async () => {
       user.value = session.user
       console.log('👤 User caricato da sessione:', user.value)
       console.log('✅ User ID:', user.value?.id)
-      
+      await loadSedi()
       // Carica le moto
       await loadMotos()
       return
@@ -675,7 +700,7 @@ onMounted(async () => {
     user.value = currentUser
     console.log('👤 User caricato da getUser:', user.value)
     console.log('✅ User ID:', user.value?.id)
-    
+    await loadSedi()
     // Carica le moto
     await loadMotos()
   } catch (error) {

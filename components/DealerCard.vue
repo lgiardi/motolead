@@ -10,9 +10,9 @@
       <!-- Badge tipo + stato preventivo -->
       <div class="flex items-center gap-2 flex-wrap">
         <span
-          class="text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-1 rounded-md"
+          class="text-[9px] sm:text-[10px] font-bold leading-snug px-2.5 py-1 rounded-md max-w-[min(100%,248px)]"
           :class="dealer.tipo_concessionario === 'ufficiale' ? 'bg-blue-50 text-blue-700 border border-blue-100' : dealer.tipo_concessionario === 'selezionato' ? 'bg-amber-50 text-amber-700 border border-amber-100' : 'bg-slate-100 text-slate-600 border border-slate-200'"
-        >{{ dealer.tipo_concessionario === 'ufficiale' ? 'Ufficiale' : dealer.tipo_concessionario === 'selezionato' ? 'Selezionato' : 'Multimarca' }}</span>
+        >{{ badgeTipoLabel }}</span>
 
         <span v-if="hasPreventivo" class="bg-[#8abf44]/10 text-[#8abf44] border border-[#8abf44]/30 text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-1 rounded-md flex items-center gap-1">
           <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
@@ -28,22 +28,99 @@
             Identità verificata e svelata
           </p>
           <h3 class="font-app text-[18px] font-extrabold text-slate-900 leading-tight">{{ dealer.nome }}</h3>
-          <p class="text-[11px] font-medium text-slate-500 mt-0.5">{{ dealer.indirizzo_completo || dealer.via }}</p>
+          <p class="text-[11px] font-medium text-slate-500 mt-0.5">
+            <a
+              v-if="mapsUrl && addressLine"
+              :href="mapsUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-[#8abf44] hover:underline"
+              @click.stop
+            >{{ addressLine }}</a>
+            <span v-else>{{ dealer.indirizzo_completo || dealer.via || '—' }}</span>
+          </p>
+          <div v-if="telefonoHref || emailHref || sitoHref" class="mt-2 flex flex-col gap-1 text-[11px]">
+            <a v-if="telefonoHref" :href="telefonoHref" class="text-slate-600 hover:text-[#8abf44]" @click.stop>{{ dealer.telefono }}</a>
+            <a v-if="emailHref" :href="emailHref" class="text-slate-600 hover:text-[#8abf44] break-all" @click.stop>{{ dealer.email }}</a>
+            <a
+              v-if="sitoHref"
+              :href="sitoHref"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-[#8abf44] hover:underline break-all"
+              @click.stop
+            >{{ sitoLinkLabel }}</a>
+          </div>
+        </template>
+        <template v-else-if="schedaDebug">
+          <h3 class="font-app text-[18px] font-extrabold text-slate-900 leading-tight">{{ dealer.nome || '—' }}</h3>
+          <p v-if="dealer.ragione_sociale && dealer.ragione_sociale !== dealer.nome" class="text-[10px] font-medium text-slate-400 mt-0.5">{{ dealer.ragione_sociale }}</p>
+          <p class="text-[11px] font-medium text-slate-500 mt-1">
+            <a
+              v-if="mapsUrl && addressLine"
+              :href="mapsUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-[#8abf44] font-semibold hover:underline inline-flex items-center gap-1"
+              @click.stop
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              {{ addressLine }}
+            </a>
+            <span v-else>{{ addressLine || '—' }}</span>
+          </p>
+          <dl class="mt-3 space-y-1 text-[11px] text-slate-700">
+            <div v-if="dealer.telefono"><dt class="font-bold text-slate-500 inline">Tel.</dt> <dd class="inline"><a v-if="telefonoHref" :href="telefonoHref" class="text-[#8abf44] hover:underline" @click.stop>{{ dealer.telefono }}</a><template v-else>{{ dealer.telefono }}</template></dd></div>
+            <div v-if="dealer.email"><dt class="font-bold text-slate-500 inline">Email</dt> <dd class="inline"><a v-if="emailHref" :href="emailHref" class="text-[#8abf44] hover:underline break-all" @click.stop>{{ dealer.email }}</a><template v-else>{{ dealer.email }}</template></dd></div>
+            <div v-if="sitoHref"><dt class="font-bold text-slate-500 inline">Sito</dt> <dd class="inline break-all"><a :href="sitoHref" target="_blank" rel="noopener noreferrer" class="text-[#8abf44] hover:underline" @click.stop>{{ sitoLabel }}</a></dd></div>
+            <div v-if="dealer.contact_summary?.telefono && dealer.contact_summary.telefono !== dealer.telefono">
+              <dt class="font-bold text-slate-500 inline">Tel. (riepilogo)</dt> <dd class="inline">{{ dealer.contact_summary.telefono }}</dd>
+            </div>
+          </dl>
+          <p v-if="orariDisplay" class="text-[10px] text-slate-500 mt-2 leading-snug">{{ orariDisplay }}</p>
+          <p class="text-[10px] font-bold text-amber-800 mt-2 uppercase tracking-wide">Modalità debug</p>
+          <pre class="mt-1 text-[10px] leading-snug bg-slate-900 text-slate-100 p-2.5 rounded-lg overflow-x-auto max-h-56 overflow-y-auto whitespace-pre-wrap font-mono">{{ schedaDebugJson }}</pre>
         </template>
         <template v-else>
-          <div class="flex items-center gap-2">
-            <h3 class="font-app text-[18px] font-extrabold text-slate-900 leading-tight select-none" style="filter:blur(5px)">Nome Rivenditore</h3>
-            <div class="relative group shrink-0">
-              <button class="w-5 h-5 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-600 transition" aria-label="Info visibilità nome">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-              </button>
-              <div class="absolute left-0 top-7 z-30 w-64 bg-slate-900 text-white text-[11px] font-medium leading-relaxed rounded-xl px-3 py-2.5 shadow-xl opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-150">
-                <p class="font-bold text-white mb-1">Perché è oscurato?</p>
-                <p class="text-slate-300">Il nome sarà visibile <span class="text-[#8abf44] font-bold">solo dopo che avrà inviato il preventivo ufficiale</span> confermato.</p>
-                <div class="absolute -top-1.5 left-3 w-3 h-3 bg-slate-900 rotate-45 rounded-sm"></div>
-              </div>
-            </div>
+          <h3 class="font-app text-[18px] font-extrabold text-slate-900 leading-tight">{{ dealer.nome || '—' }}</h3>
+          <p v-if="dealer.ragione_sociale && dealer.ragione_sociale !== dealer.nome" class="text-[10px] font-medium text-slate-400 mt-0.5">{{ dealer.ragione_sociale }}</p>
+          <p v-if="addressLine" class="text-[11px] font-medium text-slate-600 mt-1.5">
+            <a
+              v-if="mapsUrl"
+              :href="mapsUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-start gap-1.5 text-[#8abf44] font-semibold hover:underline"
+              @click.stop
+            >
+              <svg class="w-3.5 h-3.5 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              <span>{{ addressLine }}<span class="text-slate-400 font-normal"> · Google Maps</span></span>
+            </a>
+            <span v-else class="inline-flex items-start gap-1.5 text-slate-600">
+              <svg class="w-3.5 h-3.5 shrink-0 mt-0.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              {{ addressLine }}
+            </span>
+          </p>
+          <div class="mt-2 flex flex-col gap-1 text-[11px]">
+            <a v-if="telefonoHref" :href="telefonoHref" class="font-semibold text-slate-700 hover:text-[#8abf44] inline-flex items-center gap-1.5 w-fit" @click.stop>
+              <span class="text-slate-400 font-bold shrink-0">Tel.</span> {{ dealer.telefono }}
+            </a>
+            <a v-if="emailHref" :href="emailHref" class="font-semibold text-slate-700 hover:text-[#8abf44] break-all inline-flex items-start gap-1.5 w-fit" @click.stop>
+              <span class="text-slate-400 font-bold shrink-0">Email</span> {{ dealer.email }}
+            </a>
+            <a
+              v-if="sitoHref"
+              :href="sitoHref"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="font-semibold text-[#8abf44] hover:underline inline-flex flex-col items-start gap-0.5 w-fit max-w-full"
+              @click.stop
+            >
+              <span class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Sito web del concessionario</span>
+              <span class="break-all text-[12px] leading-snug">{{ sitoLinkLabel }}</span>
+            </a>
           </div>
+          <p v-if="orariDisplay" class="text-[10px] text-slate-500 mt-2 leading-snug border-t border-slate-100 pt-2">{{ orariDisplay }}</p>
           <p v-if="dealer.tipo_concessionario === 'ufficiale'" class="text-[11px] font-bold text-[#8abf44] mt-1.5 flex items-center gap-1.5">
             <span class="w-1.5 h-1.5 rounded-full bg-[#8abf44] animate-pulse"></span> Risponde in ~ 2 ore
           </p>
@@ -57,9 +134,25 @@
           <svg class="w-3.5 h-3.5 text-slate-900" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>
           {{ dealer.rating_medio }} <span class="font-medium text-slate-500">({{ dealer.numero_recensioni }} recensioni)</span>
         </div>
-        <div v-if="dealer.citta" class="text-[12px] font-bold text-slate-500 flex items-center gap-1.5">
-          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-          {{ dealer.citta }} ({{ dealer.provincia }})
+        <div
+          v-if="dealer.citta && !addressLine"
+          class="text-[12px] font-bold text-slate-500 flex items-center gap-1.5"
+        >
+          <a
+            v-if="mapsUrl"
+            :href="mapsUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 text-[#8abf44] hover:underline"
+            @click.stop
+          >
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            {{ dealer.citta }} ({{ dealer.provincia }})
+          </a>
+          <template v-else>
+            <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            {{ dealer.citta }} ({{ dealer.provincia }})
+          </template>
         </div>
       </div>
     </div>
@@ -130,9 +223,18 @@
         </div>
       </div>
 
-      <!-- Promozioni -->
-      <div v-if="promozioniList.length" class="flex flex-wrap gap-2">
-        <span v-for="promo in promozioniList" :key="promo" class="bg-slate-900 text-white px-3 py-1.5 rounded-full text-[11px] font-bold">{{ promo }}</span>
+      <!-- Inclusi nel prezzo -->
+      <div v-if="promozioniList.length" class="flex flex-col gap-1.5">
+        <span class="text-[9px] font-bold uppercase tracking-widest text-slate-400 shrink-0">Inclusi nel prezzo</span>
+        <div class="flex flex-wrap gap-1.5">
+          <span
+            v-for="promo in promozioniList"
+            :key="promo"
+            class="bg-[#8abf44]/10 text-[#6b9435] border border-[#8abf44]/30 px-2.5 py-1 rounded-lg text-[11px] font-bold"
+          >
+            {{ promo }}
+          </span>
+        </div>
       </div>
 
       <!-- Servizi -->
@@ -166,20 +268,189 @@
       >
         <svg v-if="isSelected" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
         <span v-else class="text-lg leading-none mb-0.5">+</span>
-        <span>{{ isSelected ? 'Selezionato' : 'Seleziona' }}</span>
+        <span>{{ isSelected ? 'Offerta bloccata' : 'Blocca offerta' }}</span>
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-const props = defineProps<{
-  dealer: any
-  motoPrezzo: number
-  isSelected: boolean
-  hasPreventivo?: boolean
-  preventivoUrl?: string
-}>()
+import { dealerTipoBadgeLabel } from '~/utils/dealerTipoLabel'
+
+const props = withDefaults(
+  defineProps<{
+    dealer: any
+    motoPrezzo: number
+    isSelected: boolean
+    hasPreventivo?: boolean
+    preventivoUrl?: string
+    /** Marca della moto in scheda (es. Honda) per etichette dinamiche */
+    marcaMoto?: string | null
+    /** Da query `?debug=1` sulla scheda: mostra nome, contatti e JSON autorizzazioni */
+    schedaDebug?: boolean
+  }>(),
+  { marcaMoto: '', schedaDebug: false }
+)
+
+const schedaDebugJson = computed(() => {
+  if (!props.schedaDebug) return ''
+  const d = props.dealer || {}
+  return JSON.stringify(
+    {
+      id: d.id,
+      nome: d.nome,
+      tipo_concessionario: d.tipo_concessionario,
+      telefono: d.telefono,
+      email: d.email,
+      sito_web: d.sito_web,
+      url_scheda_honda_it: d.url_scheda_honda_it,
+      via: d.via,
+      citta: d.citta,
+      provincia: d.provincia,
+      cap: d.cap,
+      indirizzo_completo: d.indirizzo_completo,
+      marche_ufficiali: d.marche_ufficiali,
+      marche_selezionate: d.marche_selezionate,
+      marche_config: d.marche_config,
+      ruoli_per_marca: d.ruoli_per_marca,
+      fonti_marca_sito: d.fonti_marca_sito,
+      contact_summary: d.contact_summary,
+      google_place_id: d.google_place_id,
+      coordinate_lat: d.coordinate_lat,
+      coordinate_lng: d.coordinate_lng,
+      orari_apertura: d.orari_apertura,
+      stato_consegna: d.stato_consegna,
+      test_ride: d.test_ride
+    },
+    null,
+    2
+  )
+})
+
+const badgeTipoLabel = computed(() =>
+  dealerTipoBadgeLabel(props.dealer?.tipo_concessionario, props.marcaMoto)
+)
+
+function safeExternalUrl (raw: string | null | undefined): string | null {
+  const t = String(raw ?? '').trim()
+  if (!t) return null
+  if (/^https?:\/\//i.test(t)) return t
+  return `https://${t}`
+}
+
+const addressLine = computed(() => {
+  const d = props.dealer || {}
+  const full = String(d.indirizzo_completo || '').trim()
+  if (full) return full
+  const bits = [d.via, d.citta, d.provincia, d.cap]
+    .map((x: unknown) => String(x || '').trim())
+    .filter(Boolean)
+  return bits.join(', ') || ''
+})
+
+const mapsUrl = computed((): string | null => {
+  const d = props.dealer || {}
+  const pid = String(d.google_place_id || '').trim()
+  if (pid) {
+    return `https://www.google.com/maps/search/?api=1&query_place_id=${encodeURIComponent(pid)}`
+  }
+  const lat = d.coordinate_lat
+  const lng = d.coordinate_lng
+  if (lat != null && lng != null && String(lat) !== '' && String(lng) !== '') {
+    return `https://www.google.com/maps?q=${encodeURIComponent(`${lat},${lng}`)}`
+  }
+  const line = addressLine.value.trim()
+  if (line) return `https://www.google.com/maps/search?q=${encodeURIComponent(line)}`
+  const c = String(d.citta || '').trim()
+  const p = String(d.provincia || '').trim()
+  if (c || p) {
+    return `https://www.google.com/maps/search?q=${encodeURIComponent([c, p].filter(Boolean).join(', '))}`
+  }
+  return null
+})
+
+const telefonoHref = computed(() => {
+  const raw = String(props.dealer?.telefono || '').trim()
+  if (!raw) return null
+  const compact = raw.replace(/[^\d+]/g, '')
+  if (!compact) return null
+  return `tel:${compact}`
+})
+
+const emailHref = computed(() => {
+  const e = String(props.dealer?.email || '').trim()
+  if (!e) return null
+  return `mailto:${e}`
+})
+
+function sitoFromFontiMarca (d: any): string {
+  const raw = d?.fonti_marca_sito
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return ''
+  for (const v of Object.values(raw as Record<string, unknown>)) {
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      const u = (v as Record<string, unknown>).url_scheda
+      if (u != null && String(u).trim()) return String(u).trim()
+    }
+  }
+  return ''
+}
+
+function firstNonEmptyStr (...vals: (string | null | undefined)[]): string {
+  for (const v of vals) {
+    const t = String(v ?? '').trim()
+    if (t) return t
+  }
+  return ''
+}
+
+/** URL sito: root, poi riepilogo contatti, Honda, infine fonti marca. */
+const sitoRaw = computed(() => {
+  const d = props.dealer || {}
+  return firstNonEmptyStr(
+    d.sito_web,
+    d.contact_summary?.sito_web,
+    d.url_scheda_honda_it,
+    sitoFromFontiMarca(d)
+  )
+})
+
+const sitoHref = computed(() => safeExternalUrl(sitoRaw.value))
+
+const sitoLabel = computed(() => {
+  const u = sitoHref.value
+  if (!u) return ''
+  try {
+    return u.replace(/^https?:\/\//i, '').replace(/\/$/, '')
+  } catch {
+    return u
+  }
+})
+
+/** Testo visibile del link (hostname/path senza nascondere l’URL). */
+const sitoLinkLabel = computed(() => {
+  if (sitoLabel.value) return sitoLabel.value
+  const r = sitoRaw.value.trim()
+  if (r) return r.replace(/^https?:\/\//i, '').replace(/\/$/, '')
+  return 'Sito web'
+})
+
+const orariDisplay = computed(() => {
+  const raw = props.dealer?.orari_apertura
+  if (raw == null || raw === '') return ''
+  if (typeof raw === 'string') {
+    const t = raw.trim()
+    return t ? `Orari: ${t}` : ''
+  }
+  if (typeof raw === 'object') {
+    try {
+      const s = JSON.stringify(raw)
+      return s && s !== '{}' ? `Orari: ${s}` : ''
+    } catch {
+      return ''
+    }
+  }
+  return ''
+})
 
 const emit = defineEmits<{
   (e: 'toggle', id: string): void
@@ -204,14 +475,14 @@ function formatPrice(val: number | null | undefined): string {
   return val.toLocaleString('it-IT')
 }
 
+const { getInclusiNelPrezzo, parsePromozioniToLabels } = useInclusiNelPrezzo()
+const inclusiList = ref<{ id: string; chiave: string; label: string; ordine?: number }[]>([])
+onMounted(async () => {
+  inclusiList.value = await getInclusiNelPrezzo()
+})
+
 const promozioniList = computed<string[]>(() => {
-  const p = props.dealer.promozioni
-  if (!p) return []
-  if (Array.isArray(p)) return p.filter(Boolean)
-  if (typeof p === 'string') {
-    try { return JSON.parse(p) } catch { return [p] }
-  }
-  return []
+  return parsePromozioniToLabels(props.dealer.promozioni, inclusiList.value)
 })
 
 const serviziList = computed<string[]>(() => {

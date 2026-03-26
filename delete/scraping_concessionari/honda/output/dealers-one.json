@@ -1,0 +1,32 @@
+{
+  "count": 1,
+  "dealers": [
+    {
+      "url": "https://www.honda.it/motorcycles/dealers/S43323.html",
+      "marca": "Honda",
+      "motolead": {
+        "nome": "Janua Service",
+        "ragione_sociale_scheda": "Janua Service Srl",
+        "comune": "Genova",
+        "provincia": "GE",
+        "regione": "Liguria",
+        "cap": "16129",
+        "via": "Via Maddaloni",
+        "numero_civico": "9-17",
+        "tipo_concessionario": "ufficiale",
+        "mail_siti_ufficiali": "d27040m@hondaitalia.com",
+        "prefisso_telefono": "010",
+        "telefono": "312588",
+        "fad_vendita_assistenza": {
+          "ha_sezione_vendita": true,
+          "ha_sezione_assistenza": true
+        },
+        "sito_web": "januaservice.com",
+        "maps": {
+          "lat": 44.3997829,
+          "lng": 8.9476942
+        }
+      }
+    }
+  ]
+}

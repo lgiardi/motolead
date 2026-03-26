@@ -118,8 +118,39 @@
               <input v-model="form.allestimento" type="text" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm" placeholder="es. versione base..." />
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700">Categoria</label>
-              <input v-model="form.categoria" type="text" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm" placeholder="Naked, Scooter..." />
+              <label class="block text-sm font-medium text-gray-700">Categoria (tipologia)</label>
+              <select
+                v-model="form.categoria"
+                class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm bg-white"
+              >
+                <option value="">— Non specificata —</option>
+                <option
+                  v-for="opt in categoriaSelectOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </option>
+              </select>
+              <p v-if="categorieLoadError" class="mt-1 text-xs text-red-600">{{ categorieLoadError }}</p>
+              <p v-else class="mt-1 text-xs text-gray-500">Elenco da <strong>Tipologie moto</strong> (admin). Valore salvato come nome categoria nel catalogo.</p>
+            </div>
+
+            <div class="md:col-span-2 lg:col-span-3 text-sm font-semibold text-gray-700 border-b border-gray-200 pb-1 mt-1">Colori ufficiali (catalogo)</div>
+            <div class="md:col-span-2 lg:col-span-3 space-y-2">
+              <p class="text-xs text-gray-500">Colori costruttore per la scheda catalogo (non i colori stock concessionari).</p>
+              <div v-for="(row, idx) in form.coloriCatalogo" :key="idx" class="flex flex-wrap items-end gap-2">
+                <div class="flex-1 min-w-[140px]">
+                  <label class="block text-xs text-gray-500">Nome</label>
+                  <input v-model="row.nome" type="text" class="mt-0.5 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm" placeholder="es. Rosso corsa" />
+                </div>
+                <div class="w-32">
+                  <label class="block text-xs text-gray-500">Hex (opz.)</label>
+                  <input v-model="row.hex" type="text" class="mt-0.5 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-mono" placeholder="#c00" />
+                </div>
+                <button type="button" class="px-3 py-2 text-sm text-red-600 hover:underline shrink-0" @click="removeColoreCatalogo(idx)">Rimuovi</button>
+              </div>
+              <button type="button" class="text-sm text-[#90c149] font-medium hover:underline" @click="addColoreCatalogo">+ Aggiungi colore</button>
             </div>
 
             <!-- Prezzo e disponibilità -->
@@ -191,8 +222,21 @@
               <textarea v-model="form.optional" rows="2" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm" placeholder="Optional, uno per riga o testo libero"></textarea>
             </div>
 
-            <!-- Immagini -->
-            <div class="md:col-span-2 lg:col-span-3 text-sm font-semibold text-gray-700 border-b border-gray-200 pb-1 mt-2">Immagini</div>
+            <!-- Immagini + testo scheda pubblica -->
+            <div class="md:col-span-2 lg:col-span-3 text-sm font-semibold text-gray-700 border-b border-gray-200 pb-1 mt-2">Immagini e testo scheda (sito)</div>
+            <div class="md:col-span-2 lg:col-span-3 rounded-lg border border-[#90c149]/40 bg-[#90c149]/5 p-3">
+              <label class="block text-sm font-semibold text-gray-800" for="admin-descrizione-scheda">Descrizione scheda — testo SEO</label>
+              <p class="mt-0.5 text-xs text-gray-600">
+                Compare <strong>sotto la gallery</strong> nella pagina pubblica “Confronta offerte” (sidebar). 3-4 righe consigliate. Serve la colonna DB <code class="text-[11px] bg-white/80 px-1 rounded">descrizione_scheda</code> (colonna su Supabase; copia SQL in archivio: <code class="text-[11px]">delete/server/utils/moto_descrizione_scheda.sql</code>).
+              </p>
+              <textarea
+                id="admin-descrizione-scheda"
+                v-model="form.descrizione_scheda"
+                rows="4"
+                class="mt-2 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                placeholder="Es. Scooter perfetto per la città, consumi contenuti e comfort elevato..."
+              />
+            </div>
             <div class="md:col-span-2 lg:col-span-3">
               <label class="block text-sm font-medium text-gray-700">Immagine copertina (URL o carica file)</label>
               <div class="flex flex-wrap items-center gap-2 mt-1">
@@ -201,16 +245,46 @@
                   <input type="file" accept="image/*" class="hidden" :disabled="uploadingCover" @change="onCoverFileChange" />
                   {{ uploadingCover ? 'Caricamento...' : 'Carica immagine' }}
                 </label>
+                <button
+                  v-if="form.immagine_copertina"
+                  type="button"
+                  class="px-3 py-2 rounded-md border border-red-200 text-sm font-medium text-red-700 hover:bg-red-50"
+                  @click="clearCoverImage"
+                >
+                  Rimuovi copertina
+                </button>
               </div>
-              <img v-if="form.immagine_copertina" :src="form.immagine_copertina" alt="Copertina" class="mt-2 h-24 object-contain rounded border" />
+              <div v-if="form.immagine_copertina" class="mt-2 inline-block relative rounded-lg border border-gray-200 overflow-hidden bg-gray-50">
+                <img :src="form.immagine_copertina" alt="Anteprima copertina" class="max-h-40 max-w-full object-contain block" />
+              </div>
               <p v-if="uploadCoverError" class="mt-1 text-sm text-red-600">{{ uploadCoverError }}</p>
             </div>
             <div class="md:col-span-2 lg:col-span-3">
-              <label class="block text-sm font-medium text-gray-700">Altre immagini (URL, una per riga, o carica file)</label>
-              <textarea v-model="form.immagini_gallery_text" rows="3" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm" placeholder="https://..."></textarea>
-              <label class="inline-block mt-1 cursor-pointer px-3 py-2 rounded-md border border-gray-300 text-sm font-medium hover:bg-gray-50">
-                <input type="file" accept="image/*" class="hidden" :disabled="uploadingGallery" @change="onGalleryFileChange" />
-                {{ uploadingGallery ? 'Caricamento...' : 'Carica e aggiungi alla gallery' }}
+              <label class="block text-sm font-medium text-gray-700">Gallery — anteprime e caricamento</label>
+              <p class="mt-0.5 text-xs text-gray-500">Le immagini caricate compaiono qui; puoi rimuoverle singolarmente. Sotto restano gli URL (una riga = un file).</p>
+              <div v-if="galleryUrlsList.length" class="mt-2 flex flex-wrap gap-3">
+                <div
+                  v-for="(url, idx) in galleryUrlsList"
+                  :key="idx + '-' + url"
+                  class="relative w-[100px] h-[100px] shrink-0 rounded-lg border border-gray-200 overflow-hidden bg-gray-100 group"
+                >
+                  <img :src="url" :alt="'Gallery ' + (idx + 1)" class="w-full h-full object-cover" loading="lazy" />
+                  <button
+                    type="button"
+                    class="absolute top-1 right-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-600 text-white shadow hover:bg-red-700"
+                    title="Rimuovi dalla gallery"
+                    @click="removeGalleryUrl(idx)"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+              <p v-else class="mt-2 text-sm text-gray-400">Nessuna immagine in gallery — carica file o incolla URL nel campo sotto.</p>
+              <label class="block text-sm font-medium text-gray-700 mt-3">URL gallery (una riga = un’immagine)</label>
+              <textarea v-model="form.immagini_gallery_text" rows="4" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-xs font-mono" placeholder="https://..."></textarea>
+              <label class="inline-block mt-2 cursor-pointer px-3 py-2 rounded-md border border-gray-300 text-sm font-medium hover:bg-gray-50">
+                <input type="file" accept="image/*" multiple class="hidden" :disabled="uploadingGallery" @change="onGalleryFileChange" />
+                {{ uploadingGallery ? 'Caricamento...' : 'Carica immagini in blocco' }}
               </label>
               <p v-if="uploadGalleryError" class="mt-1 text-sm text-red-600">{{ uploadGalleryError }}</p>
             </div>
@@ -237,6 +311,8 @@
 
 <script setup>
 const props = defineProps({ token: { type: String, default: '' } })
+const categorieList = ref([])
+const categorieLoadError = ref('')
 const marcheList = ref([])
 const marcheLoading = ref(false)
 const marcheLoadError = ref('')
@@ -260,7 +336,7 @@ const listFiltered = computed(() => {
 const toDelete = ref(null)
 function getDefaultForm() {
   return {
-    marca: '', modello: '', allestimento: '', categoria: '',
+    marca: '', modello: '', allestimento: '', categoria: '', coloriCatalogo: [],
     prezzo: null, cilindrata: null,
     immagine_copertina: '', immagini_gallery_text: '',
     is_disponibile: true, is_promozione: false,
@@ -271,11 +347,50 @@ function getDefaultForm() {
     altezza_sella_da_terra_min: null, altezza_sella_da_terra_max: null, interasse: null,
     freno_anteriore: '', freno_posteriore: '', abs: '', ruota_anteriore: '', ruota_posteriore: '', tipo_ruote: '',
     capacita_serbatoio_carburante: null, capacita_riserva_carburante: null, consumo_medio_vmtc: null,
-    anno_inizio_produzione: null, anno_fine_produzione: null, garanzia: '', optional: '', link: ''
+    anno_inizio_produzione: null, anno_fine_produzione: null, garanzia: '', optional: '', link: '',
+    descrizione_scheda: ''
   }
 }
 
 const form = ref(getDefaultForm())
+
+/** Righe URL gallery (solo non vuote), ordine = ordine in textarea */
+const galleryUrlsList = computed(() => {
+  return (form.value.immagini_gallery_text || '')
+    .split(/\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+})
+
+function clearCoverImage () {
+  form.value.immagine_copertina = ''
+}
+
+function removeGalleryUrl (idx) {
+  const list = galleryUrlsList.value.slice()
+  if (idx < 0 || idx >= list.length) return
+  list.splice(idx, 1)
+  form.value.immagini_gallery_text = list.join('\n')
+}
+
+function normalizeColoriCatalogoFromMoto (raw) {
+  if (raw == null || raw === '') return []
+  let arr = raw
+  if (typeof raw === 'string') {
+    try {
+      arr = JSON.parse(raw)
+    } catch {
+      return []
+    }
+  }
+  if (!Array.isArray(arr)) return []
+  return arr.map((item) => {
+    if (typeof item === 'string') return { nome: item.trim(), hex: '' }
+    const nome = (item?.nome || item?.name || '').toString().trim()
+    const hex = (item?.hex || '').toString().trim()
+    return { nome, hex }
+  }).filter((r) => r.nome)
+}
 
 /** Opzioni select marca da tabella `marche`; include valore attuale se non più in elenco */
 const marcaSelectOptions = computed(() => {
@@ -291,6 +406,26 @@ const marcaSelectOptions = computed(() => {
     opts.push({ value: v, label: v })
   }
   const cur = String(form.value?.marca || '').trim()
+  if (cur && !seen.has(cur)) {
+    opts.unshift({ value: cur, label: `${cur} (non in elenco)` })
+  }
+  return opts
+})
+
+/** Tipologie attive da API pubblica (stesso elenco del sito) */
+const categoriaSelectOptions = computed(() => {
+  const seen = new Set()
+  const opts = []
+  const sorted = [...categorieList.value].sort((a, b) =>
+    String(a.nome || '').localeCompare(String(b.nome || ''), 'it', { sensitivity: 'base' })
+  )
+  for (const r of sorted) {
+    const v = String(r.nome || '').trim()
+    if (!v || seen.has(v)) continue
+    seen.add(v)
+    opts.push({ value: v, label: v })
+  }
+  const cur = String(form.value?.categoria || '').trim()
   if (cur && !seen.has(cur)) {
     opts.unshift({ value: cur, label: `${cur} (non in elenco)` })
   }
@@ -325,6 +460,27 @@ async function loadMarche() {
   }
 }
 
+async function loadCategorieTipologie() {
+  categorieLoadError.value = ''
+  try {
+    const rows = await $fetch('/api/categorie-moto')
+    categorieList.value = Array.isArray(rows) ? rows : []
+  } catch (e) {
+    categorieList.value = []
+    categorieLoadError.value = e?.data?.statusMessage || e?.message || 'Impossibile caricare le tipologie'
+  }
+}
+
+function addColoreCatalogo() {
+  form.value.coloriCatalogo = [...(form.value.coloriCatalogo || []), { nome: '', hex: '' }]
+}
+
+function removeColoreCatalogo(idx) {
+  const next = [...(form.value.coloriCatalogo || [])]
+  next.splice(idx, 1)
+  form.value.coloriCatalogo = next
+}
+
 async function load() {
   if (!props.token) return
   loading.value = true
@@ -353,19 +509,38 @@ async function openForm(item = null) {
   uploadCoverError.value = ''
   uploadGalleryError.value = ''
   loadMarche()
+  loadCategorieTipologie()
   if (item?.id) {
     try {
       const full = await $fetch(`/api/admin/moto/${item.id}`, { headers: headers() })
       const gallery = full.immagini_gallery
       const galleryText = Array.isArray(gallery) ? gallery.join('\n') : (gallery || '')
-      form.value = { ...getDefaultForm(), ...full, immagini_gallery_text: galleryText }
+      const coloriCatalogo = normalizeColoriCatalogoFromMoto(full.colori)
+      form.value = { ...getDefaultForm(), ...full, immagini_gallery_text: galleryText, coloriCatalogo }
       delete form.value.immagini_gallery
+      delete form.value.colori
       delete form.value.id
       delete form.value.created_at
       delete form.value.updated_at
+      if (form.value.descrizione_scheda == null) form.value.descrizione_scheda = ''
+      else form.value.descrizione_scheda = String(form.value.descrizione_scheda)
     } catch (e) {
       console.error(e)
-      form.value = { ...getDefaultForm(), marca: item.marca, modello: item.modello, allestimento: item.allestimento || '', categoria: item.categoria || '', prezzo: item.prezzo, cilindrata: item.cilindrata, immagine_copertina: item.immagine_copertina || '', immagini_gallery_text: Array.isArray(item.immagini_gallery) ? item.immagini_gallery.join('\n') : (item.immagini_gallery || ''), is_disponibile: item.is_disponibile !== false, is_promozione: !!item.is_promozione }
+      form.value = {
+        ...getDefaultForm(),
+        marca: item.marca,
+        modello: item.modello,
+        allestimento: item.allestimento || '',
+        categoria: item.categoria || '',
+        coloriCatalogo: normalizeColoriCatalogoFromMoto(item.colori),
+        prezzo: item.prezzo,
+        cilindrata: item.cilindrata,
+        immagine_copertina: item.immagine_copertina || '',
+        immagini_gallery_text: Array.isArray(item.immagini_gallery) ? item.immagini_gallery.join('\n') : (item.immagini_gallery || ''),
+        descrizione_scheda: item.descrizione_scheda || '',
+        is_disponibile: item.is_disponibile !== false,
+        is_promozione: !!item.is_promozione
+      }
     }
   } else {
     form.value = getDefaultForm()
@@ -392,33 +567,66 @@ async function onCoverFileChange(e) {
 }
 
 async function onGalleryFileChange(e) {
-  const file = e.target?.files?.[0]
-  if (!file || !props.token) return
+  const input = e.target
+  const files = input?.files
+  if (!files?.length || !props.token) return
   uploadingGallery.value = true
   uploadGalleryError.value = ''
+  const newUrls = []
+  const errors = []
   try {
-    const fd = new FormData()
-    fd.append('file', file)
-    const res = await $fetch('/api/admin/upload?type=moto', { method: 'POST', body: fd, headers: headers() })
-    if (res?.url) {
-      const t = form.value.immagini_gallery_text || ''
-      form.value.immagini_gallery_text = t ? t.trimEnd() + '\n' + res.url : res.url
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i]
+      if (!file) continue
+      try {
+        const fd = new FormData()
+        fd.append('file', file)
+        const res = await $fetch('/api/admin/upload?type=moto', { method: 'POST', body: fd, headers: headers() })
+        if (res?.url) newUrls.push(res.url)
+      } catch (err) {
+        const name = file.name || `file ${i + 1}`
+        const msg = err?.data?.statusMessage || err?.message || 'Errore upload'
+        errors.push(`${name}: ${msg}`)
+      }
     }
-  } catch (err) {
-    uploadGalleryError.value = err?.data?.statusMessage || err?.message || 'Errore upload'
+    if (newUrls.length) {
+      const t = (form.value.immagini_gallery_text || '').trimEnd()
+      const block = newUrls.join('\n')
+      form.value.immagini_gallery_text = t ? `${t}\n${block}` : block
+    }
+    if (errors.length) {
+      uploadGalleryError.value =
+        errors.length === 1
+          ? errors[0]
+          : `${errors.length} upload falliti: ${errors.slice(0, 3).join('; ')}${errors.length > 3 ? '…' : ''}`
+    }
   } finally {
     uploadingGallery.value = false
-    e.target.value = ''
+    if (input) input.value = ''
   }
 }
 
 async function save() {
   if (!props.token) return
   try {
-    const body = { ...form.value }
+    const body = { ...toRaw(form.value) }
     body.immagine_copertina = body.immagine_copertina || null
     body.immagini_gallery = body.immagini_gallery_text ? body.immagini_gallery_text.trim().split(/\n/).map(u => u.trim()).filter(Boolean) : null
     delete body.immagini_gallery_text
+    // Sempre serializzato in JSON (mai undefined) così il PUT/POST aggiorna la colonna su Supabase
+    {
+      const d = form.value.descrizione_scheda
+      body.descrizione_scheda =
+        d != null && String(d).trim() !== '' ? String(d).trim() : null
+    }
+    const coloriRows = (body.coloriCatalogo || [])
+      .map((r) => ({
+        nome: (r.nome || '').toString().trim(),
+        hex: (r.hex || '').toString().trim()
+      }))
+      .filter((r) => r.nome)
+    body.colori = coloriRows.map((r) => (r.hex ? { nome: r.nome, hex: r.hex } : { nome: r.nome }))
+    delete body.coloriCatalogo
     if (editing.value) {
       await $fetch(`/api/admin/moto/${editing.value.id}`, { method: 'PUT', headers: headers(), body })
     } else {
@@ -450,6 +658,7 @@ watch(() => props.token, (t) => {
   if (t) {
     load()
     loadMarche()
+    loadCategorieTipologie()
   }
 }, { immediate: true })
 </script>

@@ -1,5 +1,5 @@
-downloaded-images/
-downloaded-images/**
+delete/
+delete/**
 brand/
 brand/**
 
@@ -18,14 +18,9 @@ uploads/
 MVP_PRONTOMOTO/
 MVP_PRONTOMOTO/**
 
-pages\[categoria]\[slug]__.vue
-pages\[categoria]\[slug].vue.backup
-pages\index.vue.bak
-pages\index.vue.bak2
-
 *.jpg
 *.jpeg
-*.png
+
 *.webp
 *.gif
 *.svg

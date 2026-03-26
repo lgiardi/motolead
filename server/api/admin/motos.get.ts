@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
   const supabase = getSupabaseServiceClient()
   const { data, error, count } = await supabase
     .from('moto')
-    .select('id, marca, modello, allestimento, categoria, cilindrata, prezzo, immagine_copertina, immagini_gallery, is_disponibile, is_promozione', { count: 'exact' })
+    .select('id, marca, modello, allestimento, categoria, cilindrata, prezzo, immagine_copertina, immagini_gallery, is_disponibile, is_promozione, descrizione_scheda', { count: 'exact' })
     .order('marca')
     .order('modello')
     .range(offset, offset + limit - 1)

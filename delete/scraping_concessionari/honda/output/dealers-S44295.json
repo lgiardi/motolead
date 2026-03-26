@@ -1,0 +1,32 @@
+{
+  "count": 1,
+  "dealers": [
+    {
+      "url": "https://www.honda.it/motorcycles/dealers/S44295.html",
+      "marca": "Honda",
+      "motolead": {
+        "nome": "Jed Moto",
+        "ragione_sociale_scheda": "Jed Moto S.a.s. di Daveri Marco",
+        "comune": "San Casciano in Val di Pesa",
+        "provincia": "FI",
+        "regione": "Toscana",
+        "cap": "50026",
+        "via": "Via Carlo Levi",
+        "numero_civico": "1/3",
+        "tipo_concessionario": "officina_autorizzata",
+        "mail_siti_ufficiali": "jedmoto@hondaitalia.com",
+        "prefisso_telefono": "055",
+        "telefono": "8218088",
+        "fad_vendita_assistenza": {
+          "ha_sezione_vendita": false,
+          "ha_sezione_assistenza": true
+        },
+        "sito_web": "jedmoto.it",
+        "maps": {
+          "lat": 43.6337869,
+          "lng": 11.2195912
+        }
+      }
+    }
+  ]
+}

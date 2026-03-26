@@ -73,6 +73,17 @@
           <div>
             <h2 class="text-xl font-semibold text-gray-900 mb-6">I Tuoi Dati per questa Moto</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+              <div v-if="sediList.length > 1" class="md:col-span-2">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Sede dell’offerta</label>
+                <select
+                  v-model="formData.concessionario_sede_id"
+                  class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-[#90c149] focus:border-[#90c149]"
+                >
+                  <option value="">—</option>
+                  <option v-for="s in sediList" :key="s.id" :value="s.id">{{ sedeLabel(s) }}</option>
+                </select>
+              </div>
               
               <!-- Quantità -->
               <div>
@@ -177,49 +188,18 @@
                 <p class="text-xs text-gray-500 mt-1">Prezzo listino: €{{ selectedMoto.prezzo?.toLocaleString() || 'N/A' }}</p>
               </div>
 
-              <!-- Promozioni -->
+              <!-- Inclusi nel prezzo -->
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-2">Promozioni</label>
-                <div class="space-y-2">
-                  <label class="flex items-center">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Inclusi nel prezzo</label>
+                <div v-if="inclusiList.length === 0" class="text-sm text-gray-500">Caricamento voci...</div>
+                <div v-else class="space-y-2">
+                  <label v-for="inc in inclusiList" :key="inc.chiave" class="flex items-center">
                     <input
-                      v-model="formData.promozioni.bollaInclusa"
+                      v-model="formData.promozioni[inc.chiave]"
                       type="checkbox"
                       class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
                     >
-                    <span class="ml-2 text-sm text-gray-700">Bolla inclusa</span>
-                  </label>
-                  <label class="flex items-center">
-                    <input
-                      v-model="formData.promozioni.messaSuStrada"
-                      type="checkbox"
-                      class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
-                    >
-                    <span class="ml-2 text-sm text-gray-700">Messa su strada gratis</span>
-                  </label>
-                  <label class="flex items-center">
-                    <input
-                      v-model="formData.promozioni.garanziaEstesa"
-                      type="checkbox"
-                      class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
-                    >
-                    <span class="ml-2 text-sm text-gray-700">Garanzia estesa 2 anni</span>
-                  </label>
-                  <label class="flex items-center">
-                    <input
-                      v-model="formData.promozioni.primaRevisione"
-                      type="checkbox"
-                      class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
-                    >
-                    <span class="ml-2 text-sm text-gray-700">Prima revisione gratis</span>
-                  </label>
-                  <label class="flex items-center">
-                    <input
-                      v-model="formData.promozioni.assicurazioneScontata"
-                      type="checkbox"
-                      class="rounded border-gray-300 text-[#90c149] focus:ring-[#90c149]"
-                    >
-                    <span class="ml-2 text-sm text-gray-700">Assicurazione scontata</span>
+                    <span class="ml-2 text-sm text-gray-700">{{ inc.label }}</span>
                   </label>
                 </div>
               </div>
@@ -307,16 +287,27 @@ definePageMeta({
 })
 
 const route = useRoute()
-const motoId = route.params.id
+const routeParam = route.params.id
+
+const isUuidParam = (s) =>
+  typeof s === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s)
 
 const user = ref(null)
+const motoConcessionariRecordId = ref(null)
+const sediList = ref([])
 const selectedMoto = ref(null)
 const loading = ref(true)
 const submitting = ref(false)
 const error = ref(null)
 
+// Inclusi nel prezzo (dal DB)
+const { getInclusiNelPrezzo } = useInclusiNelPrezzo()
+const inclusiList = ref([])
+
 // Form data
 const formData = ref({
+  concessionario_sede_id: '',
   quantita: 1,
   colore: '', // Mantenuto per compatibilità
   colori: [], // Array per selezione multipla colori
@@ -325,13 +316,7 @@ const formData = ref({
   dataArrivo: null, // Data per stato "in_arrivo"
   kmZero: false, // Campo km zero
   testRide: false, // Offri test ride (default false, carica valore dal DB)
-  promozioni: {
-    bollaInclusa: false,
-    messaSuStrada: false,
-    garanziaEstesa: false,
-    primaRevisione: false,
-    assicurazioneScontata: false
-  },
+  promozioni: {}, // Dinamico: { [chiave]: boolean } da inclusi_nel_prezzo
   fotoPrincipale: '',
   fotoGallery: [''],
   note: ''
@@ -340,18 +325,40 @@ const formData = ref({
 // Inizializza Supabase
 const supabase = useSupabaseClient()
 
+const sedeLabel = (s) => {
+  const parts = [s.nome, s.citta, s.via].filter(Boolean)
+  return parts.length ? parts.join(' — ') : s.id
+}
+
+const loadSedi = async () => {
+  try {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session?.access_token) return
+    const res = await $fetch('/api/dealer/sedi', {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    })
+    sediList.value = res?.sedi || []
+  } catch (e) {
+    console.warn('Sedi non caricate:', e)
+    sediList.value = []
+  }
+}
+
 // Carica i dati della moto
 const loadMotoData = async () => {
   try {
     loading.value = true
     error.value = null
 
+    // Carica inclusi nel prezzo (per checkbox dinamici)
+    inclusiList.value = await getInclusiNelPrezzo()
+
     // Aspetta che l'utente sia caricato
     while (!user.value) {
       await new Promise(resolve => setTimeout(resolve, 100))
     }
 
-    console.log('🔍 Caricamento moto per ID:', motoId)
+    console.log('🔍 Caricamento moto param:', routeParam)
     console.log('🔍 User ID:', user.value.id)
 
     // Prima trova il concessionario
@@ -367,6 +374,41 @@ const loadMotoData = async () => {
 
     console.log('🔍 Concessionario trovato:', concessionario.id)
 
+    let motoConcessionario = null
+
+    if (isUuidParam(routeParam)) {
+      const { data: byRec, error: recErr } = await supabase
+        .from('moto_concessionari')
+        .select('*')
+        .eq('id', routeParam)
+        .eq('concessionario_id', concessionario.id)
+        .maybeSingle()
+      if (!recErr && byRec) {
+        motoConcessionario = byRec
+        motoConcessionariRecordId.value = byRec.id
+      }
+    }
+
+    if (!motoConcessionario) {
+      const { data: rows, error: mcError } = await supabase
+        .from('moto_concessionari')
+        .select('*')
+        .eq('moto_id', routeParam)
+        .eq('concessionario_id', concessionario.id)
+        .order('created_at', { ascending: true })
+
+      if (mcError || !rows?.length) {
+        throw new Error('Moto non trovata per questo concessionario')
+      }
+      if (rows.length > 1) {
+        throw new Error('Hai più offerte per questa moto: modifica dalla pagina Gestisci moto (elenco).')
+      }
+      motoConcessionario = rows[0]
+      motoConcessionariRecordId.value = motoConcessionario.id
+    }
+
+    const catalogMotoId = motoConcessionario.moto_id
+
     // Carica i dati della moto dal catalogo
     const { data: motosFromSupabase, error: motosError } = await supabase
       .from('moto')
@@ -376,20 +418,8 @@ const loadMotoData = async () => {
       throw new Error('Errore nel caricamento catalogo moto')
     }
 
-    // Carica i dati specifici del concessionario per questa moto
-    const { data: motoConcessionario, error: mcError } = await supabase
-      .from('moto_concessionari')
-      .select('*')
-      .eq('moto_id', motoId)
-      .eq('concessionario_id', concessionario.id)
-      .single()
-
-    if (mcError || !motoConcessionario) {
-      throw new Error('Moto non trovata per questo concessionario')
-    }
-
     // Trova la moto nel catalogo
-    const supabaseMoto = motosFromSupabase.find(sm => sm.id === motoId)
+    const supabaseMoto = motosFromSupabase.find(sm => sm.id === catalogMotoId || String(sm.id) === String(catalogMotoId))
     if (!supabaseMoto) {
       throw new Error('Moto non trovata nel catalogo')
     }
@@ -420,19 +450,18 @@ const loadMotoData = async () => {
     const colori = parseJsonOrArray(motoConcessionario.colori) || 
                    (motoConcessionario.colore ? [motoConcessionario.colore] : [])
     
-    const promozioni = motoConcessionario.promozioni
+    const parsedPromo = motoConcessionario.promozioni
       ? (typeof motoConcessionario.promozioni === 'string'
           ? JSON.parse(motoConcessionario.promozioni)
           : motoConcessionario.promozioni)
-      : {
-          bollaInclusa: false,
-          messaSuStrada: false,
-          garanziaEstesa: false,
-          primaRevisione: false,
-          assicurazioneScontata: false
-        }
+      : {}
+    const promozioni = {}
+    for (const inc of inclusiList.value) {
+      promozioni[inc.chiave] = parsedPromo[inc.chiave] === true || parsedPromo[inc.chiave] === 'true'
+    }
 
     formData.value = {
+      concessionario_sede_id: motoConcessionario.concessionario_sede_id || '',
       quantita: motoConcessionario.quantita || 1,
       colore: motoConcessionario.colore || '',
       colori: colori,
@@ -510,15 +539,21 @@ const submitForm = async () => {
     }
     
     console.log('📝 Dati da aggiornare:', motoData)
-    console.log('📝 Moto ID:', motoId)
-    
+    const catalogId = selectedMoto.value.id || selectedMoto.value._id
+
+    const motoPayload = { ...motoData }
+    if (formData.value.concessionario_sede_id) {
+      motoPayload.concessionario_sede_id = formData.value.concessionario_sede_id
+    }
+
     // Usa l'endpoint API server-side per bypassare RLS
     const response = await $fetch('/api/dealer/update-moto', {
       method: 'POST',
       body: {
-        motoId: motoId,
+        motoId: catalogId,
+        motoConcessionariRecordId: motoConcessionariRecordId.value || undefined,
         userId: user.value.id,
-        motoData: motoData
+        motoData: motoPayload
       }
     })
 
@@ -552,8 +587,9 @@ onMounted(async () => {
       await navigateTo('/auth/login')
       return
     }
-    
-    await loadMotoData()
+
+  await loadSedi()
+  await loadMotoData()
 })
 
 // Handle stato consegna change

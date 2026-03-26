@@ -126,7 +126,9 @@ const handleRegister = async () => {
 
   try {
     const { signUp, supabase } = useSupabase()
-    const { data, error: supabaseError } = await signUp(email.value, password.value)
+    const { data, error: supabaseError } = await signUp(email.value, password.value, {
+      registration_role: 'dealer',
+    })
     
     if (supabaseError) {
       // Gestisci il caso "utente già registrato"
@@ -140,74 +142,32 @@ const handleRegister = async () => {
       throw supabaseError
     }
     
-    // Se la registrazione è andata a buon fine, salva come concessionario
-    if (data.user) {
-      // Estrai il nome dall'email (parte prima della @) come valore di default
-      const nomeDefault = email.value.split('@')[0] || 'Concessionario'
-      
-      console.log('Tentativo di inserimento in concessionari con profilo minimale:', {
-        id: data.user.id,
-        email: email.value,
-        nome: nomeDefault
-      })
-
-      // Inserisci il record minimale nella tabella concessionari
-      // Usa valori di default per i campi obbligatori
-      const { data: dealerData, error: dealerError } = await supabase
-        .from('concessionari')
-        .insert({
-          id: data.user.id,
-          user_id: data.user.id,
-          nome: nomeDefault,
-          email: email.value,
-          citta: 'Da completare',
-          provincia: 'DA',
-          status: 'pending'
+    // Account creato: organizzazione (testata) lato server; poi step sede
+    if (data.user && data.session?.access_token) {
+      try {
+        await $fetch('/api/dealer/register-org', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${data.session.access_token}` },
         })
-        .select()
-      
-      if (dealerError) {
-        console.error('Errore nel salvare i dati concessionario:', dealerError)
-        console.error('Dettagli errore:', dealerError.message)
-        console.error('Codice errore:', dealerError.code)
-        
-        // Gestisci il caso email già esistente
-        if (dealerError.code === '23505' || dealerError.message.includes('unique') || dealerError.message.includes('duplicate')) {
-          error.value = 'Questa email è già associata a un profilo. Se è il tuo profilo, contatta il supporto per rivendicarlo.'
-        } else {
-          throw new Error(`Errore nel salvare i dati della concessionaria: ${dealerError.message}`)
-        }
+      } catch (regErr) {
+        console.error('register-org:', regErr)
+        error.value =
+          regErr?.data?.statusMessage ||
+          regErr?.message ||
+          'Errore nell’attivazione profilo dealer. Riprova o contatta il supporto.'
         loading.value = false
         return
       }
-
-      console.log('Record concessionario creato con successo:', dealerData)
-
-      // Inserisci anche il record nella tabella utenti come concessionario
-      const { error: userError } = await supabase
-        .from('utenti')
-        .insert({
-          id: data.user.id,
-          nome: nomeDefault,
-          email: email.value,
-          user_type: 'concessionario',
-          created_at: new Date().toISOString()
-        })
-      
-      if (userError) {
-        console.error('Errore nel salvare il tipo utente:', userError)
-        // Non blocchiamo la registrazione se c'è un errore nel salvare il tipo
-      }
     }
-    
+
     if (data.user && !data.user.email_confirmed_at) {
-      success.value = 'Registrazione completata! Controlla la tua email per confermare l\'account. Completa il tuo profilo nella dashboard per iniziare a ricevere lead.'
-    } else {
-      success.value = 'Registrazione completata! Completa il tuo profilo nella dashboard per iniziare a ricevere lead.'
-      // Redirect automatico alla dashboard dopo 2 secondi
-      setTimeout(() => {
-        navigateTo('/dealer/dashboard')
-      }, 2000)
+      success.value =
+        'Registrazione completata! Controlla la tua email per confermare l’account, poi accedi alla dashboard dealer.'
+    } else if (data.user && data.session) {
+      await navigateTo('/dealer/dashboard')
+    } else if (data.user) {
+      success.value =
+        'Registrazione completata! Dopo la conferma email, accedi: entrerai nella dashboard per sedi, profilo e abbonamento.'
     }
     
   } catch (err) {

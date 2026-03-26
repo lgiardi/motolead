@@ -107,8 +107,8 @@
                 <svg class="w-4 h-4 mr-2 text-[#90c149]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
                 </svg>
-                <span class="text-gray-600">Promozioni:</span>
-                <span class="font-semibold ml-1 text-[#90c149]">{{ getActivePromotionsCount(moto.promozioni) }} attive</span>
+                <span class="text-gray-600">Inclusi nel prezzo:</span>
+                <span class="font-semibold ml-1 text-[#90c149]">{{ getActivePromotions(moto.promozioni).length }} attive</span>
               </div>
               
               <div v-if="moto.note" class="flex items-center text-gray-700">
@@ -120,9 +120,9 @@
               </div>
             </div>
 
-            <!-- Promozioni Attive -->
+            <!-- Inclusi nel prezzo -->
             <div class="mt-3 p-3 bg-green-50 border border-green-200 rounded-lg">
-              <h4 class="text-sm font-semibold text-green-800 mb-2">Promozioni Attive:</h4>
+              <h4 class="text-sm font-semibold text-green-800 mb-2">Inclusi nel prezzo:</h4>
               <div class="flex flex-wrap gap-2">
                 <template v-if="getActivePromotions(moto.promozioni).length > 0">
                   <span 
@@ -134,7 +134,7 @@
                   </span>
                 </template>
                 <span v-else class="px-2 py-1 bg-gray-100 text-gray-600 text-xs rounded-full">
-                  Nessuna promozione attiva
+                  Nessuna voce attiva
                 </span>
               </div>
             </div>
@@ -146,7 +146,7 @@
             </div>
           </div>
           <div class="flex space-x-3 mt-4 md:mt-0 flex-shrink-0">
-            <button @click="editMoto(moto.moto_id)" class="bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600 transition-colors text-sm">
+            <button @click="editMoto(moto.motoConcessionariId || moto.moto_id)" class="bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600 transition-colors text-sm">
               Modifica
             </button>
             <button @click="confirmDelete(moto.motoConcessionariId)" class="bg-red-500 text-white px-4 py-2 rounded-md hover:bg-red-600 transition-colors text-sm">
@@ -200,6 +200,7 @@ const loadDealerMotos = async () => {
 
   try {
     loading.value = true
+    inclusiList.value = await getInclusiNelPrezzo()
     console.log('🔍 Caricamento moto del concessionario...')
     
     // Prima ottieni l'ID del concessionario dalla tabella concessionari
@@ -325,33 +326,12 @@ const loadDealerMotos = async () => {
   }
 }
 
-// Funzioni per gestire le promozioni
-const getActivePromotionsCount = (promozioniJson) => {
-  if (!promozioniJson) return 0
-  try {
-    const promozioni = typeof promozioniJson === 'string' ? JSON.parse(promozioniJson) : promozioniJson
-    return Object.values(promozioni).filter(Boolean).length
-  } catch (e) {
-    return 0
-  }
-}
+// Inclusi nel prezzo (dal DB)
+const { getInclusiNelPrezzo, parsePromozioniToLabels } = useInclusiNelPrezzo()
+const inclusiList = ref([])
 
 const getActivePromotions = (promozioniJson) => {
-  if (!promozioniJson) return []
-  try {
-    const promozioni = typeof promozioniJson === 'string' ? JSON.parse(promozioniJson) : promozioniJson
-    const activePromotions = []
-    
-    if (promozioni.bollaInclusa) activePromotions.push('Bolla inclusa')
-    if (promozioni.messaSuStrada) activePromotions.push('Messa su strada gratis')
-    if (promozioni.garanziaEstesa) activePromotions.push('Garanzia estesa 2 anni')
-    if (promozioni.primaRevisione) activePromotions.push('Prima revisione gratis')
-    if (promozioni.assicurazioneScontata) activePromotions.push('Assicurazione scontata')
-    
-    return activePromotions
-  } catch (e) {
-    return []
-  }
+  return parsePromozioniToLabels(promozioniJson, inclusiList.value)
 }
 
 // Funzione per ottenere il valore test_ride da moto_concessionari

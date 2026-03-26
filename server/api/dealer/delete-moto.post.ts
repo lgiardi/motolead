@@ -1,4 +1,5 @@
 import { getSupabaseServiceClient } from '~/server/utils/supabase'
+import { loadDealerPlanContext } from '~/server/utils/loadDealerPlanContext'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -12,10 +13,19 @@ export default defineEventHandler(async (event) => {
       })
     }
 
-    // Usa la service role key per bypassare RLS
     const supabase = getSupabaseServiceClient()
 
-    // Prima verifica che il concessionario esista e sia attivo
+    const planCtx = await loadDealerPlanContext(supabase, userId)
+    if (planCtx.suspended) {
+      throw createError({ statusCode: 403, statusMessage: 'Account sospeso.' })
+    }
+    if (!planCtx.planActive) {
+      throw createError({
+        statusCode: 403,
+        statusMessage: 'Abbonamento non attivo.',
+      })
+    }
+
     const { data: concessionario, error: dealerError } = await supabase
       .from('concessionari')
       .select('id, nome, status')
@@ -26,14 +36,6 @@ export default defineEventHandler(async (event) => {
       throw createError({
         statusCode: 404,
         statusMessage: 'Concessionario non trovato'
-      })
-    }
-
-    // Verifica che il concessionario sia attivo
-    if (concessionario.status !== 'active') {
-      throw createError({
-        statusCode: 403,
-        statusMessage: `Concessionario non attivo. Status attuale: ${concessionario.status}. Contatta il supporto per attivare il tuo account.`
       })
     }
 

@@ -43,7 +43,28 @@ onMounted(async () => {
     }
 
     if (data.session) {
-      // Utente confermato con successo
+      const u = data.session.user
+      const isDealer = u.user_metadata?.registration_role === 'dealer'
+      if (isDealer) {
+        const { data: conc } = await supabase
+          .from('concessionari')
+          .select('id')
+          .eq('user_id', u.id)
+          .maybeSingle()
+        if (!conc?.id) {
+          try {
+            await $fetch('/api/dealer/register-org', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${data.session.access_token}` },
+            })
+          } catch (e) {
+            console.error('register-org da callback:', e)
+          }
+          loading.value = false
+          await navigateTo('/dealer/dashboard')
+          return
+        }
+      }
       loading.value = false
       } else {
       // Nessuna sessione trovata

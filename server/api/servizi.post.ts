@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { getSupabaseClient, getSupabaseServiceClient, getSupabaseAuthClient } from '~/server/utils/supabase'
+import { loadDealerPlanContext } from '~/server/utils/loadDealerPlanContext'
 
 const supabase = getSupabaseClient()
 const supabaseAdmin = getSupabaseServiceClient()
@@ -71,6 +72,17 @@ export default defineEventHandler(async (event) => {
     console.log('🔧 Dati validati:', JSON.stringify(validatedData, null, 2))
     console.log('👤 Utente autenticato:', user.id)
 
+    const planCtx = await loadDealerPlanContext(supabaseAdmin, user.id)
+    if (planCtx.suspended) {
+      throw createError({ statusCode: 403, statusMessage: 'Account sospeso.' })
+    }
+    if (!planCtx.planActive) {
+      throw createError({
+        statusCode: 403,
+        statusMessage: 'Abbonamento non attivo. Attiva un piano per gestire i servizi.',
+      })
+    }
+
     // Verifica che il servizio catalogo esista
     const { data: servizioCatalogo, error: catalogoError } = await supabaseClient
       .from('servizi_catalogo')
@@ -85,61 +97,30 @@ export default defineEventHandler(async (event) => {
       })
     }
 
-    // Verifica che il concessionario esista
-    // Secondo lo schema, concessionari.id è un riferimento diretto a auth.users(id)
-    // Quindi concessionario.id dovrebbe essere uguale a user.id
-    let { data: concessionario, error: dealerError } = await supabaseClient
+    let { data: concessionario, error: dealerError } = await supabaseForInsert
       .from('concessionari')
-      .select('id, nome, status')
-      .eq('id', user.id)
+      .select('id, nome, status, user_id')
+      .eq('user_id', user.id)
       .maybeSingle()
-    
-    // Se non trova con id = user.id, prova anche con user_id (se esiste il campo)
-    if (dealerError || !concessionario) {
-      const { data: concessionarioByUserId, error: dealerErrorByUserId } = await supabaseClient
+
+    if (!concessionario) {
+      const { data: byId } = await supabaseForInsert
         .from('concessionari')
         .select('id, nome, status, user_id')
-        .eq('user_id', user.id)
+        .eq('id', user.id)
         .maybeSingle()
-      
-      if (!dealerErrorByUserId && concessionarioByUserId) {
-        concessionario = concessionarioByUserId
-        dealerError = null
-        console.log('✅ Concessionario trovato tramite user_id')
-      }
-    }
-    
-    // Se ancora non trova, usa user.id direttamente come fallback
-    if (!concessionario) {
-      console.warn('⚠️ Concessionario non trovato nella tabella, uso user.id come fallback')
-      concessionario = {
-        id: user.id,
-        nome: 'Concessionario',
-        status: 'active'
-      }
+      concessionario = byId
+      dealerError = null
     }
 
-    if (dealerError) {
+    if (dealerError && dealerError.code !== 'PGRST116') {
       console.error('❌ Errore ricerca concessionario:', dealerError)
-      throw createError({
-        statusCode: 404,
-        statusMessage: 'Concessionario non trovato'
-      })
     }
 
     if (!concessionario) {
-      console.error('❌ Concessionario non trovato per user_id:', user.id)
       throw createError({
         statusCode: 404,
-        statusMessage: 'Concessionario non trovato'
-      })
-    }
-
-    // Verifica che il concessionario sia attivo
-    if (concessionario.status !== 'active') {
-      throw createError({
-        statusCode: 403,
-        statusMessage: `Concessionario non attivo. Status attuale: ${concessionario.status}. Contatta il supporto per attivare il tuo account.`
+        statusMessage: 'Concessionario non trovato. Completa sede e profilo dalla dashboard.',
       })
     }
 

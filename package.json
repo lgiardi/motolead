@@ -9,7 +9,20 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "sync-images:ducati": "node scripts/sync-ducati-images.mjs --brand Ducati",
-    "sync-images:honda": "node scripts/sync-ducati-images.mjs --brand Honda"
+    "sync-images:honda": "node scripts/sync-ducati-images.mjs --brand Honda",
+    "scrape:honda-dealers": "python3 scraping_concessionari/honda/scrape_honda_dealers.py",
+    "scrape:honda-dealers:all": "python3 scraping_concessionari/honda/scrape_honda_dealers.py --limit 0 --out scraping_concessionari/honda/output/dealers-all.json",
+    "scrape:honda-dealers:one": "python3 scraping_concessionari/honda/scrape_honda_dealers.py --limit 1 --out scraping_concessionari/honda/output/dealers-one.json",
+    "import:honda-dealers": "node scraping_concessionari/honda/import_dealers_admin.mjs",
+    "import:honda-dealers:dry": "node scraping_concessionari/honda/import_dealers_admin.mjs --dry-run --limit 10",
+    "import:honda-dealers:replace": "node scraping_concessionari/honda/import_dealers_admin.mjs --replace-existing --limit 0",
+    "import:honda-dealers:all": "node scraping_concessionari/honda/import_dealers_admin.mjs --json scraping_concessionari/honda/output/dealers-all.json --limit 0",
+    "import:honda-dealers:all:replace": "node scraping_concessionari/honda/import_dealers_admin.mjs --json scraping_concessionari/honda/output/dealers-all.json --replace-existing --limit 0",
+    "delete:honda-import-dealers": "node scraping_concessionari/honda/import_dealers_admin.mjs --delete-only --limit 0",
+    "delete:honda-import-dealers:purge-full": "node scraping_concessionari/honda/import_dealers_admin.mjs --delete-only --limit 0 --purge-full",
+    "purge:all-concessionari": "node scraping_concessionari/honda/import_dealers_admin.mjs --purge-all-concessionari --yes",
+    "purge:all-concessionari:dry-run": "node scraping_concessionari/honda/import_dealers_admin.mjs --purge-all-concessionari --yes --dry-run",
+    "honda:apply-rpc-sql": "node delete/scraping_concessionari/honda/apply_honda_rpc_sql.mjs"
   },
   "dependencies": {
     "@nuxtjs/supabase": "^1.6.2",
@@ -18,9 +31,16 @@
     "leaflet": "^1.9.4",
     "nodemailer": "^7.0.9",
     "nuxt": "^4.1.1",
+    "pg": "^8.20.0",
     "zod": "^4.1.11"
   },
   "devDependencies": {
     "vue": "^3.5.21"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@parcel/watcher",
+      "esbuild"
+    ]
   }
 }

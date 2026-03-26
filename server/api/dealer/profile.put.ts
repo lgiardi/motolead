@@ -1,4 +1,5 @@
 import { syncMotoConcessionarioByMarche } from '../../utils/syncMotoByMarche'
+import { syncConcessionarioToOrgSede } from '../../utils/syncConcessionarioOrgSede'
 import { getSupabaseServiceClient } from '~/server/utils/supabase'
 
 const supabaseAdmin = getSupabaseServiceClient()
@@ -187,6 +188,12 @@ export default defineEventHandler(async (event) => {
         })
       }
 
+      if (newDealer?.[0]) {
+        await syncConcessionarioToOrgSede(supabaseAdmin, newDealer[0])
+      } else if (newDealer && !Array.isArray(newDealer)) {
+        await syncConcessionarioToOrgSede(supabaseAdmin, newDealer)
+      }
+
       return { success: true, data: newDealer, created: true }
     }
 
@@ -224,6 +231,10 @@ export default defineEventHandler(async (event) => {
       }).catch(err => {
         console.error('❌ Errore nella sincronizzazione moto (non bloccante):', err)
       })
+    }
+
+    if (data?.[0]) {
+      await syncConcessionarioToOrgSede(supabaseAdmin, data[0])
     }
 
     return { success: true, data: data, created: false }

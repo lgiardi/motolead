@@ -11,9 +11,9 @@
       </div>
       <select class="absolute inset-0 opacity-0 w-full h-full cursor-pointer" :value="filters.tipologia" @change="emit('update:filters', { ...filters, tipologia: ($event.target as HTMLSelectElement).value })" aria-label="Tipologia dealer">
         <option value="">Tutti</option>
-        <option value="ufficiale">Ufficiali ({{ counts.ufficiali }})</option>
-        <option value="selezionato">Selezionati ({{ counts.selezionati }})</option>
-        <option value="multimarca">Multimarca ({{ counts.multimarca }})</option>
+        <option value="ufficiale">{{ optUfficiale }}</option>
+        <option value="selezionato">{{ optSelezionato }}</option>
+        <option value="multimarca">{{ optMultimarca }}</option>
       </select>
     </div>
 
@@ -57,10 +57,26 @@
 </template>
 
 <script setup lang="ts">
-const props = defineProps<{
-  filters: { tipologia: string; stock: string; servizi: string }
-  counts: { ufficiali: number; selezionati: number; multimarca: number }
-}>()
+import { dealerTipoBadgeLabel } from '~/utils/dealerTipoLabel'
+
+const props = withDefaults(
+  defineProps<{
+    filters: { tipologia: string; stock: string; servizi: string }
+    counts: { ufficiali: number; selezionati: number; multimarca: number }
+    marcaMoto?: string | null
+  }>(),
+  { marcaMoto: '' }
+)
+
+const optUfficiale = computed(
+  () => `${dealerTipoBadgeLabel('ufficiale', props.marcaMoto)} (${props.counts.ufficiali})`
+)
+const optSelezionato = computed(
+  () => `${dealerTipoBadgeLabel('selezionato', props.marcaMoto)} (${props.counts.selezionati})`
+)
+const optMultimarca = computed(
+  () => `${dealerTipoBadgeLabel('multimarca', props.marcaMoto)} (${props.counts.multimarca})`
+)
 
 const emit = defineEmits<{
   (e: 'update:filters', v: { tipologia: string; stock: string; servizi: string }): void

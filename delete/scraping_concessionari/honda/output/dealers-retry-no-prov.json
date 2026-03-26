@@ -1,0 +1,194 @@
+{
+  "count": 7,
+  "dealers": [
+    {
+      "url": "https://www.honda.it/motorcycles/dealers/S43545.html",
+      "marca": "Honda",
+      "motolead": {
+        "nome": "Di Carlo",
+        "ragione_sociale_scheda": "Di Carlo Srl",
+        "comune": "Roma",
+        "provincia": null,
+        "regione": null,
+        "cap": "00149",
+        "via": "Viale Giuseppe Sirtori",
+        "numero_civico": "47/51",
+        "tipo_concessionario": "officina_autorizzata",
+        "mail_siti_ufficiali": "dicarlo@hondaitalia.com",
+        "prefisso_telefono": null,
+        "telefono": "0658206065",
+        "fad_vendita_assistenza": {
+          "ha_sezione_vendita": false,
+          "ha_sezione_assistenza": true
+        },
+        "sito_web": null,
+        "maps": {
+          "lat": 41.8552688989,
+          "lng": 12.4484696545
+        }
+      }
+    },
+    {
+      "url": "https://www.honda.it/motorcycles/dealers/S44060.html",
+      "marca": "Honda",
+      "motolead": {
+        "nome": "Espressionemoto",
+        "ragione_sociale_scheda": "Espressionemoto Srl",
+        "comune": "Sarzana",
+        "provincia": null,
+        "regione": null,
+        "cap": "19038",
+        "via": "Via Variante Aurelia",
+        "numero_civico": "161",
+        "tipo_concessionario": "ufficiale",
+        "mail_siti_ufficiali": "espressionemoto@hondaitalia.com",
+        "prefisso_telefono": "0187",
+        "telefono": "765122",
+        "fad_vendita_assistenza": {
+          "ha_sezione_vendita": true,
+          "ha_sezione_assistenza": true
+        },
+        "sito_web": "espressionemoto.com",
+        "maps": {
+          "lat": 44.10461,
+          "lng": 9.96572
+        }
+      }
+    },
+    {
+      "url": "https://www.honda.it/motorcycles/dealers/S43133.html",
+      "marca": "Honda",
+      "motolead": {
+        "nome": "Gianesi Domenico",
+        "ragione_sociale_scheda": "Gianesi Domenico Snc",
+        "comune": "Voghera",
+        "provincia": null,
+        "regione": null,
+        "cap": "27058",
+        "via": "Via Tortona",
+        "numero_civico": "3",
+        "tipo_concessionario": "officina_autorizzata",
+        "mail_siti_ufficiali": "gianesi@hondaitalia.com",
+        "prefisso_telefono": "0383",
+        "telefono": "43708",
+        "fad_vendita_assistenza": {
+          "ha_sezione_vendita": false,
+          "ha_sezione_assistenza": true
+        },
+        "sito_web": null,
+        "maps": {
+          "lat": 44.986143,
+          "lng": 8.990436
+        }
+      }
+    },
+    {
+      "url": "https://www.honda.it/motorcycles/dealers/S43727.html",
+      "marca": "Honda",
+      "motolead": {
+        "nome": "J-motors",
+        "ragione_sociale_scheda": "J-motors Srl",
+        "comune": "Jesi",
+        "provincia": null,
+        "regione": null,
+        "cap": "60035",
+        "via": "Via Ancona",
+        "numero_civico": "9A",
+        "tipo_concessionario": "officina_autorizzata",
+        "mail_siti_ufficiali": "fantamoto@hondaitalia.com",
+        "prefisso_telefono": "0731",
+        "telefono": "56492",
+        "fad_vendita_assistenza": {
+          "ha_sezione_vendita": false,
+          "ha_sezione_assistenza": true
+        },
+        "sito_web": null,
+        "maps": {
+          "lat": 43.530915,
+          "lng": 13.253299
+        }
+      }
+    },
+    {
+      "url": "https://www.honda.it/motorcycles/dealers/S43757.html",
+      "marca": "Honda",
+      "motolead": {
+        "nome": "Motomarche",
+        "ragione_sociale_scheda": "Motomarche di Franco Latini",
+        "comune": "Senigallia",
+        "provincia": null,
+        "regione": null,
+        "cap": "60019",
+        "via": "Via Canaletto",
+        "numero_civico": "37/39",
+        "tipo_concessionario": "selezionato",
+        "mail_siti_ufficiali": "motomarche@hondaitalia.com",
+        "prefisso_telefono": "071",
+        "telefono": "660015",
+        "fad_vendita_assistenza": {
+          "ha_sezione_vendita": true,
+          "ha_sezione_assistenza": true
+        },
+        "sito_web": null,
+        "maps": {
+          "lat": 43.7310465,
+          "lng": 13.1922028
+        }
+      }
+    },
+    {
+      "url": "https://www.honda.it/motorcycles/dealers/S43543.html",
+      "marca": "Honda",
+      "motolead": {
+        "nome": "Motopinto",
+        "ragione_sociale_scheda": "Motopinto di Antonio Pinto",
+        "comune": "Napoli",
+        "provincia": null,
+        "regione": null,
+        "cap": "80136",
+        "via": "Via San Severo A Capadimonte",
+        "numero_civico": "33",
+        "tipo_concessionario": "officina_autorizzata",
+        "mail_siti_ufficiali": "motopinto@hondaitalia.com",
+        "prefisso_telefono": null,
+        "telefono": "0810331989",
+        "fad_vendita_assistenza": {
+          "ha_sezione_vendita": false,
+          "ha_sezione_assistenza": true
+        },
+        "sito_web": null,
+        "maps": {
+          "lat": 40.860157,
+          "lng": 14.250465
+        }
+      }
+    },
+    {
+      "url": "https://www.honda.it/motorcycles/dealers/S43227.html",
+      "marca": "Honda",
+      "motolead": {
+        "nome": "Spazio Moto",
+        "ragione_sociale_scheda": "Spazio Moto",
+        "comune": "Genova",
+        "provincia": null,
+        "regione": null,
+        "cap": "16138",
+        "via": "Via Piacenza",
+        "numero_civico": "186 A R",
+        "tipo_concessionario": "officina_autorizzata",
+        "mail_siti_ufficiali": "spaziomotoge@hondaitalia.com",
+        "prefisso_telefono": "010",
+        "telefono": "8572912",
+        "fad_vendita_assistenza": {
+          "ha_sezione_vendita": false,
+          "ha_sezione_assistenza": true
+        },
+        "sito_web": null,
+        "maps": {
+          "lat": 44.4493709,
+          "lng": 8.9716955
+        }
+      }
+    }
+  ]
+}

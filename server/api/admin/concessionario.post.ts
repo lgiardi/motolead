@@ -1,5 +1,15 @@
 import { requireSuperadmin } from '~/server/utils/adminAuth'
+import { parseFontiMarcaSitoInput } from '~/server/utils/fontiMarcaSito'
+import {
+  deriveMarcheListeFromConfig,
+  marcheConfigFromLegacyLists,
+  parseMarcheConfigInput
+} from '~/server/utils/parseMarcheConfig'
+import { deriveTipoConcessionarioFromConfig } from '~/utils/deriveTipoConcessionarioFromConfig'
+import { parseRuoliPerMarcaInput } from '~/server/utils/ruoliPerMarca'
+import { patchLegacySedeOperativita } from '~/server/utils/patchLegacySedeOperativita'
 import { getSupabaseServiceClient } from '~/server/utils/supabase'
+import { syncConcessionarioToOrgSede } from '~/server/utils/syncConcessionarioOrgSede'
 
 // Nessuna mail inviata al concessionario (email_confirm: true). La password viene mostrata solo nel form admin.
 
@@ -24,10 +34,18 @@ export default defineEventHandler(async (event) => {
     ragione_sociale,
     telefono,
     prefisso_telefono,
-    tipo_concessionario,
+    marche_config,
     marche_ufficiali,
+    marche_selezionate,
+    ruoli_per_marca,
+    fonti_marca_sito,
     numero_civico,
-    regione
+    regione,
+    partita_iva,
+    codice_rea,
+    codice_sdi,
+    offre_vendita,
+    offre_assistenza
   } = body || {}
   if (!(nome && email)) {
     throw createError({ statusCode: 400, statusMessage: 'Nome e email obbligatori' })
@@ -57,6 +75,12 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 500, statusMessage: 'Account creato ma ID utente non restituito' })
   }
 
+  let cfg = parseMarcheConfigInput(marche_config)
+  if (cfg.length === 0) {
+    cfg = marcheConfigFromLegacyLists(marche_ufficiali, marche_selezionate)
+  }
+  const listeDer = deriveMarcheListeFromConfig(cfg)
+
   const row: Record<string, unknown> = {
     id: userId,
     user_id: userId,
@@ -70,10 +94,17 @@ export default defineEventHandler(async (event) => {
     ragione_sociale: ragione_sociale ? String(ragione_sociale).trim() : null,
     telefono: telefono ? String(telefono).trim() : null,
     prefisso_telefono: prefisso_telefono ? String(prefisso_telefono).trim() : null,
-    tipo_concessionario: (tipo_concessionario === 'ufficiale' || tipo_concessionario === 'multimarca' || tipo_concessionario === 'selezionato') ? tipo_concessionario : null,
-    marche_ufficiali: Array.isArray(marche_ufficiali) ? marche_ufficiali : [],
+    tipo_concessionario: deriveTipoConcessionarioFromConfig(cfg),
+    marche_config: cfg,
+    marche_ufficiali: listeDer.marche_ufficiali,
+    marche_selezionate: listeDer.marche_selezionate,
+    ruoli_per_marca: parseRuoliPerMarcaInput(ruoli_per_marca),
+    fonti_marca_sito: parseFontiMarcaSitoInput(fonti_marca_sito),
     numero_civico: numero_civico ? String(numero_civico).trim() : null,
-    regione: regione ? String(regione).trim() : null
+    regione: regione ? String(regione).trim() : null,
+    partita_iva: partita_iva ? String(partita_iva).trim() : null,
+    codice_rea: codice_rea ? String(codice_rea).trim() : null,
+    codice_sdi: codice_sdi ? String(codice_sdi).trim() : null
   }
   const { data, error } = await supabase
     .from('concessionari')
@@ -94,6 +125,15 @@ export default defineEventHandler(async (event) => {
   })
   if (utentiError) {
     console.warn('Inserimento utenti per concessionario:', utentiError.message)
+  }
+
+  await syncConcessionarioToOrgSede(supabase, data)
+
+  if (typeof offre_vendita === 'boolean' || typeof offre_assistenza === 'boolean') {
+    await patchLegacySedeOperativita(supabase, data.id, {
+      offre_vendita: typeof offre_vendita === 'boolean' ? offre_vendita : undefined,
+      offre_assistenza: typeof offre_assistenza === 'boolean' ? offre_assistenza : undefined
+    })
   }
 
   return { ...data, generatedPassword: passwordTrim ? undefined : password }

@@ -1,6 +1,7 @@
 import { createError, defineEventHandler, readBody, getHeader } from 'h3'
 import { z } from 'zod'
 import { getSupabaseServiceClient } from '~/server/utils/supabase'
+import { loadDealerPlanContext } from '~/server/utils/loadDealerPlanContext'
 
 // Schema di validazione
 const motoUsataSchema = z.object({
@@ -45,6 +46,19 @@ export default defineEventHandler(async (event) => {
         statusCode: 401,
         statusMessage: 'Utente non autenticato'
       })
+    }
+
+    if (validatedData.venditore_type === 'concessionario') {
+      const planCtx = await loadDealerPlanContext(supabase, user.id)
+      if (planCtx.suspended) {
+        throw createError({ statusCode: 403, statusMessage: 'Account sospeso.' })
+      }
+      if (!planCtx.planActive) {
+        throw createError({
+          statusCode: 403,
+          statusMessage: 'Abbonamento non attivo. Attiva un piano per inserire moto usate come concessionario.',
+        })
+      }
     }
 
     // Determina lo status in base al tipo di venditore

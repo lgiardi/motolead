@@ -97,15 +97,31 @@
               <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg>
               Caricamento...
             </div>
-            <div v-else class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              <button type="button" class="flex flex-col items-start px-4 py-3 rounded-xl border-2 transition-all text-left" :class="selected.provincia === '' ? 'border-[#8abf44] bg-[rgba(138,191,68,0.07)]' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'" @click="selected.provincia = ''">
-                <span class="text-[13px] font-semibold text-slate-800">Tutta Italia</span>
-                <span class="text-[11px] font-bold mt-1" :class="selected.provincia === '' ? 'text-[#8abf44]' : 'text-slate-400'">tutte le offerte</span>
-              </button>
-              <button v-for="cit in (currentStats.provincie || [])" :key="cit.name" type="button" class="flex flex-col items-start px-4 py-3 rounded-xl border-2 transition-all text-left" :class="selected.provincia === cit.name ? 'border-[#8abf44] bg-[rgba(138,191,68,0.07)]' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'" @click="selected.provincia = cit.name">
-                <span class="text-[13px] font-semibold text-slate-800">{{ cit.name }}</span>
-                <span v-if="cit.count != null && cit.count > 0" class="text-[11px] font-bold mt-1" :class="selected.provincia === cit.name ? 'text-[#8abf44]' : 'text-slate-400'">{{ cit.count }} offerte</span>
-              </button>
+            <div v-else>
+              <input
+                v-model="provinciaSearchQuery"
+                type="search"
+                class="w-full mb-3 px-3 py-2.5 rounded-xl border border-slate-200 text-[13px] text-slate-800 placeholder:text-slate-400 focus:ring-2 focus:ring-[#8abf44]/35 focus:border-[#8abf44] outline-none transition-shadow"
+                placeholder="Cerca provincia (nome o sigla)…"
+                aria-label="Cerca provincia"
+              >
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <button type="button" class="flex flex-col items-start px-4 py-3 rounded-xl border-2 transition-all text-left" :class="selected.provincia === '' ? 'border-[#8abf44] bg-[rgba(138,191,68,0.07)]' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'" @click="selected.provincia = ''">
+                  <span class="text-[13px] font-semibold text-slate-800">Tutta Italia</span>
+                  <span class="text-[11px] font-bold mt-1" :class="selected.provincia === '' ? 'text-[#8abf44]' : 'text-slate-400'">tutte le offerte</span>
+                </button>
+                <button
+                  v-for="(cit, idx) in provincieFiltrateForStep4"
+                  :key="(cit.name && String(cit.name)) || (cit.label && String(cit.label)) || `prov-${idx}`"
+                  type="button"
+                  class="flex flex-col items-start px-4 py-3 rounded-xl border-2 transition-all text-left"
+                  :class="selected.provincia === provinciaStepDisplayLabel(cit) ? 'border-[#8abf44] bg-[rgba(138,191,68,0.07)]' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'"
+                  @click="selected.provincia = provinciaStepDisplayLabel(cit)"
+                >
+                  <span class="text-[13px] font-semibold text-slate-800">{{ provinciaStepDisplayLabel(cit) }}</span>
+                  <span v-if="cit.count != null && cit.count > 0" class="text-[11px] font-bold mt-1" :class="selected.provincia === provinciaStepDisplayLabel(cit) ? 'text-[#8abf44]' : 'text-slate-400'">{{ cit.count }} offerte</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -155,9 +171,59 @@ const selected = ref({
 
 const filteredStats = ref(null)
 const loadingStats = ref(false)
+const provinciaSearchQuery = ref('')
 
 // Stats correnti: filtrate se disponibili, altrimenti globali
 const currentStats = computed(() => filteredStats.value || props.stats)
+
+const stripNorm = (s) =>
+  String(s ?? '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+
+const provinciaStepDisplayLabel = (cit) => {
+  const a = (cit?.label ?? '').toString().trim()
+  const b = (cit?.name ?? '').toString().trim()
+  return a || b || 'Provincia'
+}
+
+const provincieFiltrateForStep4 = computed(() => {
+  const list = currentStats.value?.provincie || []
+  const q = stripNorm(provinciaSearchQuery.value)
+  if (!q) return list
+  return list.filter((cit) => {
+    const label = stripNorm(provinciaStepDisplayLabel(cit))
+    const name = stripNorm(cit.name)
+    return label.includes(q) || name.includes(q)
+  })
+})
+
+/** Allinea le stats allo step (e al tornare indietro: niente filtri “avanzati” dimenticati). */
+const syncStatsForCurrentStep = async () => {
+  const s = currentStep.value
+  if (s === 1) {
+    filteredStats.value = null
+    return
+  }
+  loadingStats.value = true
+  try {
+    const params = new URLSearchParams()
+    if (s >= 2 && selected.value.categoria) params.set('categoria', selected.value.categoria)
+    if (s >= 3 && selected.value.cilindrata) params.set('cilindrata', selected.value.cilindrata)
+    if (s >= 4 && selected.value.marca) params.set('marca', selected.value.marca)
+    filteredStats.value = await $fetch(`/api/motos/stats?${params.toString()}`)
+  } catch {
+    filteredStats.value = null
+  } finally {
+    loadingStats.value = false
+  }
+}
+
+watch(currentStep, async (s) => {
+  if (s === 4) provinciaSearchQuery.value = ''
+  await syncStatsForCurrentStep()
+})
 
 const totalCount = computed(() => {
   return props.stats.categorie?.reduce((acc, c) => acc + (c.count || 0), 0) || 0
@@ -180,35 +246,18 @@ const formatCilindrata = (val) => {
   return labels[n] || (n >= 1000 ? `${(n / 1000).toFixed(1).replace('.', ',')} cc` : `${n} cc`)
 }
 
-const loadFilteredStats = async () => {
-  loadingStats.value = true
-  try {
-    const params = new URLSearchParams()
-    if (selected.value.categoria) params.set('categoria', selected.value.categoria)
-    if (selected.value.cilindrata) params.set('cilindrata', selected.value.cilindrata)
-    if (selected.value.marca) params.set('marca', selected.value.marca)
-    const data = await $fetch(`/api/motos/stats?${params.toString()}`)
-    filteredStats.value = data
-  } catch (e) {
-    filteredStats.value = null
-  } finally {
-    loadingStats.value = false
-  }
-}
-
-const nextStep = async () => {
-  if (currentStep.value < 4) {
-    currentStep.value++
-    await loadFilteredStats()
-  }
+const nextStep = () => {
+  if (currentStep.value < 4) currentStep.value++
 }
 
 const applyAndClose = () => {
+  const prov = (selected.value.provincia || '').toString().trim()
   emit('apply', {
     categoria: selected.value.categoria,
     cilindrata: selected.value.cilindrata,
     marca: selected.value.marca,
-    citta: selected.value.provincia
+    provincia: prov,
+    citta: prov
   })
   emit('close')
 }

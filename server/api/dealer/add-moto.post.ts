@@ -1,4 +1,6 @@
 import { getSupabaseServiceClient } from '~/server/utils/supabase'
+import { assertSedeBelongsToUser, listSediForUser } from '~/server/utils/assertSedeDealer'
+import { loadDealerPlanContext } from '~/server/utils/loadDealerPlanContext'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -17,7 +19,20 @@ export default defineEventHandler(async (event) => {
     console.log('✅ Adding moto for user:', user_id)
     console.log('✅ Moto data:', motoData)
 
-    // Prima controlla se l'utente esiste nella tabella concessionari
+    const planCtx = await loadDealerPlanContext(supabaseAdmin, user_id)
+    if (planCtx.suspended) {
+      return {
+        success: false,
+        error: 'Account sospeso. Contatta il supporto.',
+      }
+    }
+    if (!planCtx.planActive) {
+      return {
+        success: false,
+        error: 'Abbonamento non attivo. Attiva un piano dalla sezione Abbonamento per pubblicare moto.',
+      }
+    }
+
     let dealerId = null
     const { data: dealerCheck, error: dealerError } = await supabaseAdmin
       .from('concessionari')
@@ -27,9 +42,9 @@ export default defineEventHandler(async (event) => {
 
     if (dealerError && dealerError.code === 'PGRST116') {
       console.log('User not found in concessionari table')
-      return { 
-        success: false, 
-        error: 'Concessionario non trovato. Contatta il supporto per attivare il tuo account.' 
+      return {
+        success: false,
+        error: 'Completa prima l’aggiunta della sede dalla dashboard, poi riprova.',
       }
     } else if (dealerError) {
       console.error('Error loading dealer:', dealerError)
@@ -40,17 +55,31 @@ export default defineEventHandler(async (event) => {
       return { success: false, error: 'Concessionario non trovato' }
     }
 
-    // Verifica che il concessionario sia attivo
-    if (dealerCheck.status !== 'active') {
-      console.log(`❌ Concessionario ${dealerCheck.nome} non attivo. Status: ${dealerCheck.status}`)
-      return { 
-        success: false, 
-        error: `Concessionario non attivo. Status attuale: ${dealerCheck.status}. Contatta il supporto per attivare il tuo account.` 
+    dealerId = dealerCheck.id
+    console.log('✅ Concessionario trovato:', dealerCheck.nome)
+
+    // Sede offerta: obbligatoria se più sedi; altrimenti default unica sede
+    let concessionarioSedeId: string | null =
+      typeof motoData.concessionario_sede_id === 'string' && motoData.concessionario_sede_id.trim()
+        ? motoData.concessionario_sede_id.trim()
+        : null
+
+    const sedi = await listSediForUser(supabaseAdmin, user_id)
+    if (sedi.length > 0) {
+      if (!concessionarioSedeId) {
+        if (sedi.length === 1) {
+          concessionarioSedeId = sedi[0]!.id
+        } else {
+          return { success: false, error: 'Seleziona la sede per questa offerta' }
+        }
+      } else {
+        try {
+          await assertSedeBelongsToUser(supabaseAdmin, user_id, concessionarioSedeId)
+        } catch (e: any) {
+          return { success: false, error: e?.statusMessage || 'Sede non valida' }
+        }
       }
     }
-
-    dealerId = dealerCheck.id
-    console.log('✅ Concessionario attivo trovato:', dealerCheck.nome)
 
     // Validazione campi obbligatori
     if (!motoData.moto_id) {
@@ -148,7 +177,7 @@ export default defineEventHandler(async (event) => {
 
     // Aggiungi la relazione moto_concessionari
     const testRide = motoData.test_ride === true || motoData.test_ride === 'true'
-    const insertData = {
+    const insertData: Record<string, unknown> = {
       moto_id: motoData.moto_id,
       concessionario_id: dealerId,
       disponibile: true,
@@ -171,10 +200,51 @@ export default defineEventHandler(async (event) => {
       selezionata_manualmente: true // Aggiunta manuale dal concessionario
     }
 
+    if (concessionarioSedeId) {
+      insertData.concessionario_sede_id = concessionarioSedeId
+    }
+
     console.log('📝 Dati da inserire:', JSON.stringify(insertData, null, 2))
-    
-    // Approccio upsert: prova l'inserimento, se fallisce con 23505 (duplicato), aggiorna
+
+    // Riga esistente stessa moto + concessionario + stessa sede (o entrambi senza sede)
+    let existingQuery = supabaseAdmin
+      .from('moto_concessionari')
+      .select('id')
+      .eq('moto_id', motoData.moto_id)
+      .eq('concessionario_id', dealerId)
+    if (concessionarioSedeId) {
+      existingQuery = existingQuery.eq('concessionario_sede_id', concessionarioSedeId)
+    } else {
+      existingQuery = existingQuery.is('concessionario_sede_id', null)
+    }
+    const { data: existingRow } = await existingQuery.maybeSingle()
+
+    // Approccio upsert: inserimento o aggiornamento mirato (supporta più sedi)
     try {
+      if (existingRow?.id) {
+        console.log('🔄 Aggiorno record esistente id=', existingRow.id)
+        const updateData = {
+          ...insertData,
+          selezionata_manualmente: true,
+          disponibile: true,
+        }
+        const { data: updatedData, error: updateError } = await supabaseAdmin
+          .from('moto_concessionari')
+          .update(updateData)
+          .eq('id', existingRow.id)
+          .select()
+
+        if (updateError) {
+          console.error('❌ Error updating moto_concessionari:', updateError)
+          return {
+            success: false,
+            error: `Errore nell'aggiornamento: ${updateError.message || 'Errore sconosciuto'}`,
+          }
+        }
+        console.log('✅ Moto aggiornata con successo!')
+        return { success: true, data: updatedData, updated: true }
+      }
+
       console.log('➕ Tentativo inserimento nuovo record...')
       const { data: insertedData, error: insertError } = await supabaseAdmin
         .from('moto_concessionari')
@@ -184,21 +254,25 @@ export default defineEventHandler(async (event) => {
       if (insertError) {
         // Se l'errore è 23505 (duplicate key), aggiorna invece di inserire
         if (insertError.code === '23505') {
-          console.log('🔄 Record già esistente (23505), aggiorno invece di inserire')
-          
-          // Aggiorna il record esistente, assicurandoti che selezionata_manualmente = true
+          console.log('🔄 Record già esistente (23505), aggiorno con filtro moto+concessionario+sede')
+
           const updateData = {
             ...insertData,
-            selezionata_manualmente: true, // Imposta sempre a true quando aggiunta manualmente
-            disponibile: true // Assicurati che sia disponibile
+            selezionata_manualmente: true,
+            disponibile: true,
           }
 
-          const { data: updatedData, error: updateError } = await supabaseAdmin
+          let upd = supabaseAdmin
             .from('moto_concessionari')
             .update(updateData)
             .eq('moto_id', motoData.moto_id)
             .eq('concessionario_id', dealerId)
-            .select()
+          if (concessionarioSedeId) {
+            upd = upd.eq('concessionario_sede_id', concessionarioSedeId)
+          } else {
+            upd = upd.is('concessionario_sede_id', null)
+          }
+          const { data: updatedData, error: updateError } = await upd.select()
 
           if (updateError) {
             console.error('❌ Error updating moto_concessionari:', updateError)

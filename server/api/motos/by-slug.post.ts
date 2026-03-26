@@ -3,31 +3,17 @@ import { normalizeImageUrl, normalizeImageUrls } from '~/server/utils/normalizeI
 import {
   CONCESSIONARI_COLS_SCHEDA_MOTO,
   buildSchedaRigaOrdinazioneSenzaMotoConcessionari,
-  fetchConcessionariAttiviCheTrattanoMarca
+  concessionarioIdoneoVenditaMoto,
+  fetchAllActiveConcessionariForMarcheScan,
+  fetchSedeVenditaFlagsForConcessionari,
+  normalizeMarcaKey
 } from '~/server/utils/concessionariPerMarcaAttivi'
+import { fetchCategoriaCandidatesForSlug } from '~/server/utils/categorieMotoHelpers'
+import { sitoWebFallbackDaConcessionario } from '~/server/utils/sitoWebConcessionario'
 
 const supabase = getSupabaseClient()
 // Client separato con SERVICE_ROLE_KEY per leggere la cache Google Places
 const supabaseServiceRole = getSupabaseServiceClient()
-
-// Funzione per convertire categoria in slug URL
-function categoryToSlug(categoria: string): string {
-  if (!categoria) return 'moto'
-  
-  const categoryMap: Record<string, string> = {
-    'Naked': 'naked',
-    'Scooter Ruote alte': 'scooter',
-    'Scooter Ruote basse': 'scooter',
-    'Turismo': 'turismo',
-    'Sportive': 'sportive',
-    'Enduro Stradale': 'enduro',
-    'Adventure': 'adventure',
-    'Cruiser': 'cruiser',
-    'Touring': 'touring'
-  }
-  
-  return categoryMap[categoria] || 'moto'
-}
 
 // Funzione per creare slug da marca e modello
 function createSlug(marca: string, modello: string): string {
@@ -56,29 +42,6 @@ function normalizeSlug(value: any): string {
 function normalizeCategoriaSlug(categoria: string): string {
   if (!categoria) return 'moto'
   return categoria.toLowerCase().replace(/\s+/g, '-')
-}
-
-function categoriaCandidatesFromSlug(categoriaSlug: string): string[] {
-  const slug = normalizeCategoriaSlug(categoriaSlug)
-  const map: Record<string, string[]> = {
-    moto: ['Altro', 'Moto'],
-    naked: ['Naked'],
-    scooter: ['Scooter Ruote alte', 'Scooter Ruote basse'],
-    turismo: ['Turismo'],
-    sportive: ['Sportive'],
-    enduro: ['Enduro Stradale'],
-    cross: ['Cross'],
-    adventure: ['Adventure'],
-    cruiser: ['Cruiser'],
-    touring: ['Touring']
-  }
-  const normalized = slug.replace(/-/g, ' ')
-  const candidates = [
-    ...(map[slug] || []),
-    slug,
-    normalized
-  ].filter(Boolean)
-  return Array.from(new Set(candidates))
 }
 
 // Funzione per normalizzare gli ID (UUID) in modo consistente
@@ -113,7 +76,7 @@ function safeJsonParse(value: any, fallback: any = null) {
 
 async function getMotoIdByCategoriaESlug(categoriaSlug: string, motoSlug: string): Promise<string | null> {
   const categoriaNorm = normalizeCategoriaSlug(categoriaSlug)
-  const categoriaCandidates = categoriaCandidatesFromSlug(categoriaSlug)
+  const categoriaCandidates = await fetchCategoriaCandidatesForSlug(supabaseServiceRole, categoriaSlug)
   const motoSlugNorm = normalizeSlug(motoSlug)
   // Ricostruisci indice SOLO per la categoria richiesta
   let motos: any[] | null = null
@@ -233,7 +196,15 @@ export default defineEventHandler(async (event) => {
         data: 'Moto non trovata con i parametri forniti'
       })
     }
-    
+
+    const { data: marcheRowsIdoneo } = await supabaseServiceRole.from('marche').select('marca')
+    const marcheCatalogKeys = new Set<string>(
+      (marcheRowsIdoneo || [])
+        .map((r: { marca?: string }) => normalizeMarcaKey(r.marca))
+        .filter((k: string) => !!k)
+    )
+    const idoneoMarcheOpts = marcheCatalogKeys.size > 0 ? { marcheCatalogKeys } : undefined
+
     // Recupera collegamenti moto-concessionari (senza join pesante)
     const { data: linkRows, error: linkError } = await supabaseServiceRole
       .from('moto_concessionari')
@@ -246,13 +217,29 @@ export default defineEventHandler(async (event) => {
 
     const linkSafe = (linkRows || []).filter(Boolean)
     const concessionarioIds = Array.from(new Set(linkSafe.map(r => r.concessionario_id).filter(Boolean))) as string[]
+    const marcaScheda = String(motoTrovata.marca || '')
+
+    const scanExtraRows = await fetchAllActiveConcessionariForMarcheScan(
+      supabaseServiceRole,
+      CONCESSIONARI_COLS_SCHEDA_MOTO
+    )
+    const tuttiIdsSedi = [
+      ...new Set([
+        ...concessionarioIds.map(String),
+        ...scanExtraRows.map((r: any) => String(r.id))
+      ])
+    ]
+    const sedeVenditaFlags = await fetchSedeVenditaFlagsForConcessionari(
+      supabaseServiceRole,
+      tuttiIdsSedi
+    )
 
     // Recupera concessionari (solo active)
     let concessionariById = new Map<string, any>()
     if (concessionarioIds.length > 0) {
       const { data: concessionari, error: concError } = await supabaseServiceRole
         .from('concessionari')
-        .select('id, nome, citta, provincia, telefono, email, via, status, ragione_sociale, cap, tipo_concessionario, marche_ufficiali')
+        .select('id, nome, citta, provincia, telefono, email, via, status, ragione_sociale, cap, tipo_concessionario, marche_ufficiali, marche_selezionate, marche_config, ruoli_per_marca, fonti_marca_sito, url_scheda_honda_it')
         .in('id', concessionarioIds)
         .eq('status', 'active')
 
@@ -272,6 +259,12 @@ export default defineEventHandler(async (event) => {
       .map((row: any) => {
         const conc = concessionariById.get(row.concessionario_id)
         if (!conc) return null
+        if (
+          !marcaScheda ||
+          !concessionarioIdoneoVenditaMoto(String(conc.id), conc as Record<string, unknown>, marcaScheda, sedeVenditaFlags, idoneoMarcheOpts)
+        ) {
+          return null
+        }
 
         // Mantieni logica precedente: non filtriamo per città qui (lo fa il frontend)
         // Rating e recensioni vengono solo da google_places_cache (non più da recensioni_concessionari)
@@ -299,18 +292,19 @@ export default defineEventHandler(async (event) => {
       })
       .filter(Boolean) as any[]
 
-    // Rivenditori che trattano la marca ma senza riga moto_concessionari → “su ordinazione”
+    // Rivenditori che vendono la marca ma senza riga moto_concessionari → “su ordinazione”
     const linkedSchedaIds = new Set(
       concessionariConRating.map((c: any) => String(c.concessionari?.id)).filter(Boolean)
     )
-    const extraConcScheda = await fetchConcessionariAttiviCheTrattanoMarca(
-      supabaseServiceRole,
-      motoTrovata.marca,
-      CONCESSIONARI_COLS_SCHEDA_MOTO
-    )
-    for (const conc of extraConcScheda) {
+    for (const conc of scanExtraRows) {
       const cid = String(conc.id)
       if (linkedSchedaIds.has(cid)) continue
+      if (
+        !marcaScheda ||
+        !concessionarioIdoneoVenditaMoto(cid, conc as Record<string, unknown>, marcaScheda, sedeVenditaFlags, idoneoMarcheOpts)
+      ) {
+        continue
+      }
       linkedSchedaIds.add(cid)
       concessionariConRating.push(buildSchedaRigaOrdinazioneSenzaMotoConcessionari(conc))
     }
@@ -428,6 +422,9 @@ export default defineEventHandler(async (event) => {
       anno_fine_produzione: motoTrovata.anno_fine_produzione,
       garanzia: motoTrovata.garanzia,
       optional: motoTrovata.optional,
+      descrizioneScheda: motoTrovata.descrizione_scheda
+        ? String(motoTrovata.descrizione_scheda).trim() || null
+        : null,
       immagineCopertina: normalizeImageUrl(motoTrovata.immagine_copertina),
       // Assicurati che immaginiGallery sia sempre un array valido
       immaginiGallery: normalizeImageUrls((() => {
@@ -522,9 +519,11 @@ export default defineEventHandler(async (event) => {
           googleData?.indirizzo_completo ||
           `${c.concessionari.via || ''} ${c.concessionari.citta || ''}`.trim()
         ).trim()
+        const sitoTabella = sitoWebFallbackDaConcessionario(c.concessionari as Record<string, unknown>)
         const contactSummary = {
           telefono: googleData?.telefono ?? c.concessionari.telefono ?? null,
           email: googleData?.email ?? c.concessionari.email ?? null,
+          sito_web: googleData?.sito_web ?? sitoTabella ?? null,
           indirizzo: addressLabel || null,
           orari: googleData?.orari_apertura ?? null
         }
@@ -539,6 +538,14 @@ export default defineEventHandler(async (event) => {
           tipo_concessionario: c.concessionari.tipo_concessionario || null, // ufficiale | multimarca | autorizzato | usato
           marche_ufficiali: c.concessionari.marche_ufficiali || [],
           marche_selezionate: c.concessionari.marche_selezionate || [], // marchi per cui è rivenditore selezionato (es. Honda)
+          ruoli_per_marca: c.concessionari.ruoli_per_marca && typeof c.concessionari.ruoli_per_marca === 'object'
+            ? c.concessionari.ruoli_per_marca
+            : {},
+          fonti_marca_sito: c.concessionari.fonti_marca_sito && typeof c.concessionari.fonti_marca_sito === 'object'
+            ? c.concessionari.fonti_marca_sito
+            : {},
+          url_scheda_honda_it: c.concessionari.url_scheda_honda_it ?? null,
+          marche_config: c.concessionari.marche_config ?? null,
           marche_ufficiali_loghi: (() => {
             const marcheList = Array.isArray(c.concessionari.marche_ufficiali) ? c.concessionari.marche_ufficiali : []
             return marcheList
@@ -558,9 +565,9 @@ export default defineEventHandler(async (event) => {
           // IMPORTANTE: passa SEMPRE i dati se presenti nella cache, anche se null o 0
           // Usa ?? per distinguere tra null/undefined (non presente) e 0 (presente ma zero)
           // Se googleData esiste, passa sempre i valori (anche se null), altrimenti passa null
-          telefono: googleData?.telefono ?? null,
-          email: googleData?.email ?? null,
-          sito_web: googleData?.sito_web ?? null,
+          telefono: googleData?.telefono ?? c.concessionari.telefono ?? null,
+          email: googleData?.email ?? c.concessionari.email ?? null,
+          sito_web: googleData?.sito_web ?? sitoWebFallbackDaConcessionario(c.concessionari as Record<string, unknown>) ?? null,
           rating_medio: googleData?.rating_medio ?? null, // Passa anche se 0, solo null se non presente
           numero_recensioni: googleData?.numero_recensioni ?? 0, // Passa anche se 0
           google_place_id: googleData?.google_place_id ?? null,

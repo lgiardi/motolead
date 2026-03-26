@@ -2,7 +2,8 @@
 -- SCHEMA TARGET tabella concessionari (solo campi del form admin + funzionamento)
 -- =============================================================================
 -- Colonne da avere:
---   id (UUID, PK), user_id (UUID), nome, email, citta, provincia, via, cap,
+--   id (UUID, PK), user_id (UUID), nome, email, email_hondaitalia, url_scheda_honda_it (TEXT, opz.),
+--   citta, provincia, via, cap,
 --   status, ragione_sociale, telefono, prefisso_telefono, tipo_concessionario,
 --   marche_ufficiali (jsonb/array), numero_civico, regione, created_at, updated_at
 -- =============================================================================

@@ -1,4 +1,5 @@
 import { getSupabaseClient, getSupabaseServiceClient, getSupabaseAuthClient } from '~/server/utils/supabase'
+import { loadDealerPlanContext } from '~/server/utils/loadDealerPlanContext'
 
 const supabase = getSupabaseClient()
 const supabaseAdmin = getSupabaseServiceClient()
@@ -48,6 +49,14 @@ export default defineEventHandler(async (event) => {
 
     console.log('🗑️ Eliminazione servizio...', { servizioId, userId: user.id })
 
+    const planCtx = await loadDealerPlanContext(supabaseAdmin, user.id)
+    if (planCtx.suspended) {
+      throw createError({ statusCode: 403, statusMessage: 'Account sospeso.' })
+    }
+    if (!planCtx.planActive) {
+      throw createError({ statusCode: 403, statusMessage: 'Abbonamento non attivo.' })
+    }
+
     // Verifica che il concessionario esista
     let { data: concessionario, error: dealerError } = await supabaseAuth
       .from('concessionari')
@@ -73,14 +82,6 @@ export default defineEventHandler(async (event) => {
       throw createError({
         statusCode: 404,
         statusMessage: 'Concessionario non trovato'
-      })
-    }
-
-    // Verifica che il concessionario sia attivo
-    if (concessionario.status !== 'active') {
-      throw createError({
-        statusCode: 403,
-        statusMessage: `Concessionario non attivo. Status attuale: ${concessionario.status}.`
       })
     }
 

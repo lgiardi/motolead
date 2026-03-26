@@ -22,6 +22,8 @@
 
       <template v-else>
         <AdminMarcheSection v-show="activeTab === 'marche'" :token="authToken" />
+        <AdminInclusiNelPrezzoSection v-show="activeTab === 'inclusi'" :token="authToken" />
+        <AdminCategorieMotoSection v-show="activeTab === 'categorie_moto'" :token="authToken" />
         <AdminMotoSection v-show="activeTab === 'moto'" :token="authToken" />
         <AdminConcessionariSection v-show="activeTab === 'concessionari'" :token="authToken" />
         <AdminLeadSection v-show="activeTab === 'lead'" :token="authToken" />
@@ -34,17 +36,31 @@
 <script setup>
 definePageMeta({ middleware: ['admin-superadmin'] })
 
+const route = useRoute()
 const supabase = useSupabaseClient()
 const authToken = ref(null)
 
 const tabs = [
   { id: 'marche', label: 'Marche' },
+  { id: 'inclusi', label: 'Inclusi nel prezzo' },
+  { id: 'categorie_moto', label: 'Tipologie moto' },
   { id: 'moto', label: 'Moto' },
   { id: 'concessionari', label: 'Concessionari' },
   { id: 'lead', label: 'Lead' },
   { id: 'reset', label: 'Reset dataentry' }
 ]
 const activeTab = ref('marche')
+
+function syncTabFromQuery () {
+  const t = route.query.tab
+  if (typeof t === 'string' && tabs.some((x) => x.id === t)) {
+    activeTab.value = t
+  }
+}
+
+watch(() => route.query.tab, () => {
+  syncTabFromQuery()
+}, { immediate: true })
 
 onMounted(async () => {
   const { data: { session } } = await supabase.auth.getSession()

@@ -42,9 +42,9 @@ const props = defineProps({
 })
 
 const steps = [
-  { id: 1, label: 'Cerca la moto' },
+  { id: 1, label: 'Scegli la moto' },
   { id: 2, label: 'Confronta offerte' },
-  { id: 3, label: 'Richiedi preventivo' }
+  { id: 3, label: 'Blocca offerta' }
 ]
 
 function dotClass(id) {

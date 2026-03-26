@@ -12,13 +12,14 @@ export const useSupabase = () => {
     supabase,
     
     // Metodi di autenticazione
-    async signUp(email, password) {
+    async signUp(email, password, userMetadata = {}) {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`
-        }
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          data: userMetadata,
+        },
       })
       return { data, error }
     },

@@ -11,6 +11,39 @@
         <p class="text-gray-600 mt-2">Gestisci la tua concessionaria e le tue moto</p>
       </div>
 
+      <div
+        v-if="!loading && (route.query.needplan === '1' || !planActive)"
+        class="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-900"
+      >
+        <p class="font-medium">Abbonamento richiesto</p>
+        <p class="text-sm mt-1">
+          Per pubblicare moto, servizi e moto usate attiva un piano dalla sezione Abbonamento.
+        </p>
+        <NuxtLink
+          to="/dealer/abbonamento"
+          class="inline-block mt-3 text-sm font-semibold text-[#90c149] hover:text-[#7aa83f]"
+        >
+          Vai ad Abbonamento
+        </NuxtLink>
+      </div>
+
+      <div
+        v-if="!loading && hasOrg && (sediCount === 0 || !dealerData)"
+        class="mb-6 rounded-lg border border-[#90c149]/40 bg-[#90c149]/10 p-4 text-gray-900"
+      >
+        <p class="font-medium text-gray-900">Completa la configurazione</p>
+        <ul class="mt-2 text-sm text-gray-700 list-disc list-inside space-y-1">
+          <li v-if="sediCount === 0">
+            <NuxtLink to="/dealer/completa-sede" class="font-semibold text-[#90c149] hover:underline">Aggiungi sedi</NuxtLink>
+            — indica il punto vendita da cui operi.
+          </li>
+          <li>
+            <NuxtLink to="/dealer/impostazioni-negozio" class="font-semibold text-[#90c149] hover:underline">Profilo organizzazione / negozio</NuxtLink>
+            — dati visibili e di contatto.
+          </li>
+        </ul>
+      </div>
+
       <!-- Loading State -->
       <div v-if="loading" class="flex justify-center items-center py-12">
         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-[#90c149]"></div>
@@ -84,21 +117,48 @@
       <!-- Quick Actions -->
       <div class="bg-white rounded-lg shadow p-6 mb-8">
           <h2 class="text-lg font-semibold text-gray-900 mb-4">Azioni Rapide</h2>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-            <NuxtLink 
-              to="/dealer/aggiungi-moto" 
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <NuxtLink
+              to="/dealer/completa-sede"
+              class="flex items-center justify-center p-4 border-2 border-[#90c149]/60 rounded-lg hover:border-[#90c149] hover:shadow-md transition-all bg-white"
+            >
+              <span class="text-2xl mr-2">📍</span>
+              <span class="font-medium">Aggiungi sedi</span>
+            </NuxtLink>
+            <NuxtLink
+              v-if="planActive"
+              to="/dealer/aggiungi-moto"
               class="flex items-center justify-center p-4 border border-gray-200 rounded-lg hover:border-[#90c149] hover:shadow-md transition-all"
             >
               <span class="text-2xl mr-2">➕</span>
               <span class="font-medium">Aggiungi Moto</span>
             </NuxtLink>
-            <NuxtLink 
-              to="/dealer/gestisci-moto" 
+            <button
+              v-else
+              type="button"
+              class="flex items-center justify-center p-4 border border-gray-200 rounded-lg opacity-60 cursor-pointer text-left"
+              @click="goAbbonamento"
+            >
+              <span class="text-2xl mr-2">➕</span>
+              <span class="font-medium">Aggiungi Moto <span class="text-xs font-normal block text-gray-500">(piano attivo)</span></span>
+            </button>
+            <NuxtLink
+              v-if="planActive"
+              to="/dealer/gestisci-moto"
               class="flex items-center justify-center p-4 border border-gray-200 rounded-lg hover:border-[#90c149] hover:shadow-md transition-all"
             >
               <span class="text-2xl mr-2">📋</span>
               <span class="font-medium">Gestisci Moto</span>
             </NuxtLink>
+            <button
+              v-else
+              type="button"
+              class="flex items-center justify-center p-4 border border-gray-200 rounded-lg opacity-60 cursor-pointer text-left"
+              @click="goAbbonamento"
+            >
+              <span class="text-2xl mr-2">📋</span>
+              <span class="font-medium">Gestisci Moto</span>
+            </button>
             <NuxtLink 
               to="/dealer/appuntamenti" 
               class="flex items-center justify-center p-4 border border-gray-200 rounded-lg hover:border-[#90c149] hover:shadow-md transition-all"
@@ -120,20 +180,40 @@
               <span class="text-2xl mr-2">💬</span>
               <span class="font-medium">Conversazioni</span>
             </NuxtLink>
-            <NuxtLink 
-              to="/dealer/servizi" 
+            <NuxtLink
+              v-if="planActive"
+              to="/dealer/servizi"
               class="flex items-center justify-center p-4 border border-gray-200 rounded-lg hover:border-[#90c149] hover:shadow-md transition-all"
             >
               <span class="text-2xl mr-2">🔧</span>
               <span class="font-medium">Gestisci Servizi</span>
             </NuxtLink>
-            <NuxtLink 
-              to="/dealer/moto-usate" 
+            <button
+              v-else
+              type="button"
+              class="flex items-center justify-center p-4 border border-gray-200 rounded-lg opacity-60 cursor-pointer text-left"
+              @click="goAbbonamento"
+            >
+              <span class="text-2xl mr-2">🔧</span>
+              <span class="font-medium">Gestisci Servizi</span>
+            </button>
+            <NuxtLink
+              v-if="planActive"
+              to="/dealer/moto-usate"
               class="flex items-center justify-center p-4 border border-gray-200 rounded-lg hover:border-[#90c149] hover:shadow-md transition-all"
             >
               <span class="text-2xl mr-2">🏍️</span>
               <span class="font-medium">Moto Usate</span>
-          </NuxtLink>
+            </NuxtLink>
+            <button
+              v-else
+              type="button"
+              class="flex items-center justify-center p-4 border border-gray-200 rounded-lg opacity-60 cursor-pointer text-left"
+              @click="goAbbonamento"
+            >
+              <span class="text-2xl mr-2">🏍️</span>
+              <span class="font-medium">Moto Usate</span>
+            </button>
         </div>
       </div>
 
@@ -258,10 +338,52 @@ definePageMeta({
 // Composables
 const supabase = useSupabaseClient()
 const { user } = useSupabaseUser()
+const route = useRoute()
 
 // Reactive data
 const loading = ref(true)
 const dealerData = ref(null)
+const planActive = ref(false)
+const sediCount = ref(0)
+const hasOrg = ref(false)
+
+const goAbbonamento = () => navigateTo('/dealer/abbonamento')
+
+const loadPlanAndSedi = async () => {
+  if (!user.value?.id) return
+  try {
+    const [{ data: org }, { data: conc }] = await Promise.all([
+      supabase
+        .from('concessionario_organizzazioni')
+        .select('id, abbonamento_stato')
+        .eq('user_id', user.value.id)
+        .maybeSingle(),
+      supabase
+        .from('concessionari')
+        .select('subscription_status')
+        .eq('user_id', user.value.id)
+        .maybeSingle(),
+    ])
+    hasOrg.value = !!org?.id
+    const o = org?.abbonamento_stato != null ? String(org.abbonamento_stato).trim().toLowerCase() : ''
+    const s = conc?.subscription_status != null ? String(conc.subscription_status).trim().toLowerCase() : ''
+    planActive.value = o === 'active' || o === 'trialing' || s === 'active'
+
+    if (org?.id) {
+      const { count, error } = await supabase
+        .from('concessionario_sedi')
+        .select('*', { count: 'exact', head: true })
+        .eq('organizzazione_id', org.id)
+      if (!error) {
+        sediCount.value = count ?? 0
+      }
+    } else {
+      sediCount.value = 0
+    }
+  } catch (e) {
+    console.warn('loadPlanAndSedi:', e)
+  }
+}
 const stats = ref({
   motoInVendita: 0,
   contatti: 0,
@@ -294,32 +416,8 @@ const loadDealerData = async () => {
       console.log('✅ Concessionario trovato:', existingDealer)
       dealerData.value = existingDealer
     } else {
-      console.log('⚠️ Concessionario non trovato, creazione automatica...')
-      
-      // Crea automaticamente un concessionario se non esiste
-      const { data: newDealer, error: createError } = await supabase
-          .from('concessionari')
-          .insert({
-          user_id: user.value.id,
-          nome: user.value.user_metadata?.full_name || user.value.email?.split('@')[0] || 'Concessionario',
-            email: user.value.email,
-          telefono: '',
-          citta: '',
-          provincia: '',
-          status: 'attivo',
-          subscription_plan: 'basic',
-          subscription_status: 'active'
-          })
-          .select()
-          .single()
-
-      if (createError) {
-        console.error('❌ Errore nella creazione concessionario:', createError)
-        throw createError
-        }
-        
-        console.log('✅ Concessionario creato:', newDealer)
-        dealerData.value = newDealer
+      console.log('ℹ️ Nessuna riga concessionari ancora: usa "Aggiungi sedi" dalla dashboard.')
+      dealerData.value = null
     }
   } catch (error) {
     console.error('❌ Errore nel caricamento dati concessionario:', error)
@@ -468,6 +566,7 @@ onMounted(async () => {
     console.log('👤 User caricato:', user.value)
     
   await loadDealerData()
+  await loadPlanAndSedi()
   await loadStats()
   await loadTopMoto()
   await loadRecentAppointments()

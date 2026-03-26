@@ -124,6 +124,7 @@
               v-for="(dealer, i) in prevData.dealers"
               :key="dealer.id"
               :dealer="dealer"
+              :marca-moto="prevData.marca"
               :index="i"
               @update="onDealerUpdate"
             />

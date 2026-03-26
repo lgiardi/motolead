@@ -50,7 +50,7 @@
               <div v-show="openDd === 'tipo'" class="absolute top-[calc(100%+6px)] left-0 bg-white border border-slate-200 rounded-xl shadow-xl z-[200] w-[680px] py-2">
                 <div class="px-3 py-1.5 mx-2 mb-1 text-[12px] font-medium cursor-pointer rounded-lg hover:bg-slate-50 border-b border-slate-100 pb-2" :class="!filters.categoria ? 'text-prontoVerde font-semibold' : 'text-slate-500'" @click.stop="pickDd('categoria', '')">Tutti i tipi</div>
                 <div class="grid px-2" style="grid-template-columns: repeat(5, 1fr); gap: 2px;">
-                  <div v-for="c in stats.categorie" :key="c.name"
+                  <div v-for="c in categoriePerFiltro" :key="c.name"
                     class="px-3 py-2 text-[12px] font-medium cursor-pointer rounded-lg flex items-center justify-between gap-1"
                     :class="filters.categoria === c.name ? 'bg-[rgba(138,191,68,0.12)] text-prontoVerde font-semibold' : 'text-slate-700 hover:bg-slate-50'"
                     @click.stop="pickDd('categoria', filters.categoria === c.name ? '' : c.name)">
@@ -189,7 +189,7 @@
     <SearchWizardModal
       v-if="showWizard"
       :key="wizardKey"
-      :stats="stats"
+      :stats="statsForWizard"
       @close="showWizard = false"
       @apply="onWizardApply"
     />
@@ -276,13 +276,15 @@
           </div>
         </div>
 
-        <section v-if="!loading || showWizard" aria-label="Risultati della ricerca">
+        <section aria-label="Risultati della ricerca">
           <div v-if="paginatedMotos.length > 0" class="space-y-3">
             <ListaCard
               v-for="(moto, idx) in paginatedMotos"
               :key="moto._id || moto.id"
               :moto="moto"
               :card-image="getCardImage(moto)"
+              :gallery-images="getMotoImages(moto)"
+              :gallery-index="cardImageIndexById[getMotoKey(moto)] ?? 0"
               :citta-label="provinciaSelezionata || 'Italia'"
               :offerte-in-citta="(cardDataByMotoId[getMotoKey(moto)] || {}).offerte ?? (moto.concessionari?.length || 0)"
               :ufficiali="(cardDataByMotoId[getMotoKey(moto)] || {}).ufficiali ?? 0"
@@ -294,6 +296,7 @@
               :servizi="(cardDataByMotoId[getMotoKey(moto)] || {}).servizi || { permuta: 0, contovendita: 0, finanziamento: 0 }"
               :colori="(cardDataByMotoId[getMotoKey(moto)] || {}).colori || []"
               @open="goToMoto"
+              @update-gallery-index="(i) => setCardGalleryIndex(moto, i)"
             />
           </div>
 
@@ -380,6 +383,7 @@
 import { ref, computed, onMounted, watch, nextTick, onBeforeUnmount } from 'vue'
 import ListaCard from '@/components/ListaCard.vue'
 import { createMotoUrl } from '@/utils/category-slug'
+import { provinciaItalianaToSigla } from '~/utils/italianProvinciaToRegione'
 
 // Utility bar: stesso componente menu utente usato ovunque
 const headerUser = useSupabaseUser()
@@ -465,11 +469,20 @@ const activeFilterChips = computed(() => {
 })
 
 const locationMatchesFilter = (concessionario, filtro) => {
-  const q = (filtro || '').toString().trim().toLowerCase()
-  if (!q) return true
+  const qRaw = (filtro || '').toString().trim()
+  if (!qRaw) return true
+  const q = qRaw.toLowerCase()
   const citta = (concessionario.citta || '').toString().trim().toLowerCase()
   const comune = (concessionario.comune || '').toString().trim().toLowerCase()
-  const provincia = (concessionario.provincia || '').toString().trim().toLowerCase()
+  const provinciaRaw = (concessionario.provincia || '').toString().trim()
+  const provincia = provinciaRaw.toLowerCase()
+  const qSigla = provinciaItalianaToSigla(qRaw)?.toUpperCase() ?? null
+  const dealerSigla = provinciaItalianaToSigla(provinciaRaw)?.toUpperCase() ?? null
+  if (qSigla && dealerSigla && qSigla === dealerSigla) return true
+  if (q.length === 2 && /^[a-z]{2}$/.test(q)) {
+    const two = provinciaRaw.replace(/\s/g, '').toUpperCase()
+    if (two.length === 2 && two === q.toUpperCase()) return true
+  }
   return citta === q || comune === q || provincia === q
     || citta.includes(q) || comune.includes(q) || provincia.includes(q)
 }
@@ -535,7 +548,7 @@ const hasFinanziamentoRow = (d) => {
 }
 
 /** Promozioni / colori / finanziamento dalla riga moto_concessionari (come modifica-moto). */
-const aggregateCardInsights = (moto, zona) => {
+const aggregateCardInsights = (moto, zona, inclusiList = []) => {
   const all = moto.concessionari || []
   const inZona = zona ? all.filter((c) => locationMatchesFilter(c, zona)) : all
   const prezzoListino = moto.prezzo != null ? Number(moto.prezzo) : 0
@@ -549,9 +562,9 @@ const aggregateCardInsights = (moto, zona) => {
     if (d.km_zero === true || d.km_zero === 'true') km0++
     const p = parsePromoObj(d.promozioni)
     if (p.messaSuStrada === true || p.messaSuStrada === 'true') immatricolazione++
-    const extraPromo = [p.bollaInclusa, p.garanziaEstesa, p.primaRevisione, p.assicurazioneScontata].some(
-      (v) => v === true || v === 'true'
-    )
+    const extraPromo = inclusiList.length
+      ? inclusiList.some((inc) => inc.chiave !== 'messaSuStrada' && (p[inc.chiave] === true || p[inc.chiave] === 'true'))
+      : [p.bollaInclusa, p.garanziaEstesa, p.primaRevisione, p.assicurazioneScontata].some((v) => v === true || v === 'true')
     if (extraPromo) accessori++
     const ps = d.prezzo_speciale != null ? Number(d.prezzo_speciale) : NaN
     if (prezzoListino > 0 && Number.isFinite(ps) && ps < prezzoListino) extraSconto++
@@ -661,6 +674,15 @@ const nextCardImage = (moto) => {
   cardImageIndexById.value[key] = (idx + 1) % imgs.length
 }
 
+/** Sincronizza l'indice galleria dalla ListaCard (thumbnail / swipe futuro) */
+const setCardGalleryIndex = (moto, i) => {
+  const key = getMotoKey(moto)
+  const imgs = getMotoImages(moto)
+  if (!key || imgs.length <= 1) return
+  const safe = Math.max(0, Math.min(Number(i) || 0, imgs.length - 1))
+  cardImageIndexById.value = { ...cardImageIndexById.value, [key]: safe }
+}
+
 
 // Filters
 const filters = ref({
@@ -678,8 +700,8 @@ const allowedFilters = ['categoria', 'cilindrata', 'marca', 'modello', 'allestim
 const showWizard = ref(false)
 const wizardKey = ref(0)
 
-const openWizard = () => {
-  // Reset filtri e ricarica tutti i modelli in background
+const openWizard = async () => {
+  // Reset filtri
   filters.value.categoria = ''
   filters.value.cilindrata = ''
   filters.value.marca = ''
@@ -687,10 +709,16 @@ const openWizard = () => {
   filters.value.modello = ''
   filters.value.allestimento = ''
   currentPage.value = 1
-  loadMotos()
-  // Apre il wizard resettato
+  // Statistiche senza debounce: il wizard step 1 usa conteggi globali; altrimenti restano vecchie (es. dopo provincia)
+  if (statsTimeout) {
+    clearTimeout(statsTimeout)
+    statsTimeout = null
+  }
+  await loadStats(true)
+  await loadCategorieTipologie()
   wizardKey.value++
   showWizard.value = true
+  loadMotos()
 }
 
 const onWizardApply = (selected) => {
@@ -804,13 +832,20 @@ onMounted(async () => {
   if (Array.isArray(motos.value) && motos.value.length > 0) {
     // Dati già in memoria (torno indietro da dettaglio/confronta): evita reload lista
     loading.value = false
+    if (inclusiList.value.length === 0) {
+      inclusiList.value = await getInclusiNelPrezzo()
+    }
+    await loadCategorieTipologie()
     if (!stats.value || stats.value.categorie?.length === 0) {
       await loadStats(true)
     }
   } else {
+    const loadInclusi = async () => { inclusiList.value = await getInclusiNelPrezzo() }
     await Promise.all([
       loadMotos(),
-      loadStats(true) // Carica subito all'avvio
+      loadStats(true),
+      loadInclusi(),
+      loadCategorieTipologie()
     ])
   }
 
@@ -887,6 +922,36 @@ const stats = useState('homeStats', () => ({
   modelli: [],
   allestimenti: [],
   provincie: []
+}))
+
+/** Ordine etichette "Tipo" da API tipologie; conteggi da stats */
+const categorieTipologieRows = ref([])
+const categoriePerFiltro = computed(() => {
+  const countMap = new Map((stats.value.categorie || []).map((c) => [c.name, c.count]))
+  const rows = categorieTipologieRows.value
+  if (Array.isArray(rows) && rows.length > 0) {
+    return rows.map((r) => ({
+      name: r.nome,
+      count: countMap.get(r.nome) ?? 0
+    }))
+  }
+  return stats.value.categorie || []
+})
+
+async function loadCategorieTipologie () {
+  try {
+    const rows = await $fetch('/api/categorie-moto')
+    categorieTipologieRows.value = Array.isArray(rows) ? rows : []
+  } catch (e) {
+    console.warn('loadCategorieTipologie', e)
+    categorieTipologieRows.value = []
+  }
+}
+
+/** Wizard: stesse categorie (ordine) del dropdown Tipo */
+const statsForWizard = computed(() => ({
+  ...stats.value,
+  categorie: categoriePerFiltro.value
 }))
 
 // Stato loading per le statistiche
@@ -985,15 +1050,34 @@ const paginatedMotos = computed(() => {
   return filteredMotos.value.slice(start, end)
 })
 
+// Inclusi nel prezzo (dal DB) per conteggi dinamici
+const { getInclusiNelPrezzo } = useInclusiNelPrezzo()
+const inclusiList = ref([])
+
 // Precomputa dati card (evita ricalcoli per ogni moto ad ogni render)
 const cardDataByMotoId = computed(() => {
   const zona = provinciaSelezionata.value || null
+  const list = inclusiList.value
   const map = {}
   for (const moto of paginatedMotos.value) {
     const id = String(moto?._id || moto?.id || '')
     if (!id) continue
     const offerte = zona ? getConcessionariInCitta(moto, zona) : (moto.concessionari?.length || 0)
-    const insights = aggregateCardInsights(moto, zona)
+    const insights = aggregateCardInsights(moto, zona, list)
+    const catalogRows = Array.isArray(moto.colori_costruttore) ? moto.colori_costruttore : []
+    const colori =
+      catalogRows.length > 0
+        ? catalogRows.map((c) => {
+          if (typeof c === 'string') return { nome: c }
+          const nome = (c?.nome || c?.name || '').toString().trim()
+          if (!nome) return null
+          const hexRaw = (c?.hex || '').toString().trim()
+          const hex = hexRaw && /^#?[0-9a-fA-F]{3,8}$/.test(hexRaw)
+            ? (hexRaw.startsWith('#') ? hexRaw : `#${hexRaw}`)
+            : undefined
+          return hex ? { nome, hex } : { nome }
+        }).filter(Boolean)
+        : insights.colori.map((n) => ({ nome: n }))
     map[id] = {
       offerte,
       ufficiali: getUfficiali(moto),
@@ -1001,7 +1085,7 @@ const cardDataByMotoId = computed(() => {
       stock: getStatiConsegnaInCitta(moto, zona),
       promozioni: insights.promozioni,
       servizi: insights.servizi,
-      colori: insights.colori
+      colori
     }
   }
   return map
@@ -1072,6 +1156,10 @@ const goToMoto = async (moto) => {
   if (!baseUrl && moto?.categoria && moto?.marca && moto?.modello) {
     baseUrl = createMotoUrl({ categoria: moto.categoria, marca: moto.marca, modello: moto.modello })
   }
+  if (!baseUrl) {
+    console.error('[goToMoto] URL mancante: servono categoria_slug+slug oppure categoria/marca/modello', moto)
+    return
+  }
   
   // Salva TUTTI i filtri nel sessionStorage prima di aprire il modal
   // Pulisci i filtri: mantieni solo i campi previsti
@@ -1122,11 +1210,11 @@ const goToMoto = async (moto) => {
     localStorage.removeItem('selectedProvincia')
   }
 
-  // Naviga alla pagina moto con modal aperto (?modal=true)
-  const targetUrl = baseUrl
-    ? `${baseUrl}?modal=true&id=${encodeURIComponent(String(motoId))}`
-    : ''
-  if (!targetUrl) return
+  // Naviga alla scheda (?id= aiuta il lookup anche se slug/categoria non coincidono col DB)
+  const q = new URLSearchParams()
+  q.set('modal', 'true')
+  if (motoId) q.set('id', motoId)
+  const targetUrl = `${baseUrl}?${q.toString()}`
   if (typeof window !== 'undefined') {
     const key = baseUrl
     try {

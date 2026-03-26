@@ -5,13 +5,13 @@
     <div class="flex items-center justify-between mb-4 border-b border-slate-100 pb-4">
       <div>
         <span
-          class="text-[10px] font-extrabold uppercase tracking-widest px-2 py-1 rounded-md"
+          class="text-[9px] sm:text-[10px] font-bold leading-snug px-2 py-1 rounded-md max-w-[min(100%,248px)]"
           :class="dealer.tipo === 'ufficiale'
             ? 'bg-blue-50 text-blue-700 border border-blue-100'
             : dealer.tipo === 'selezionato'
             ? 'bg-amber-50 text-amber-700 border border-amber-100'
             : 'bg-slate-100 text-slate-600 border border-slate-200'"
-        >{{ dealer.tipo === 'ufficiale' ? 'Ufficiale' : dealer.tipo === 'selezionato' ? 'Selezionato' : 'Multimarca' }}</span>
+        >{{ badgeTipoLabel }}</span>
 
         <div class="flex items-center gap-2 mt-1.5">
           <h3 class="font-bold text-slate-900 text-[16px] select-none" style="filter:blur(4px)">Nome Rivenditore</h3>
@@ -35,12 +35,15 @@
       </div>
     </div>
 
-    <!-- Vantaggi inclusi -->
+    <!-- Inclusi nel prezzo e servizi -->
     <div v-if="promozioniList.length || dealer.test_ride || dealer.permuta" class="bg-slate-50 border border-slate-100 rounded-[12px] p-3 mb-5">
-      <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Vantaggi inclusi in questo dealer:</p>
+      <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Inclusi nel prezzo e servizi</p>
       <div class="flex flex-wrap gap-2">
-        <span v-for="promo in promozioniList" :key="promo"
-          class="bg-white border border-slate-200 text-slate-700 px-2 py-1 rounded-md text-[11px] font-bold shadow-sm">
+        <span
+          v-for="promo in promozioniList"
+          :key="promo"
+          class="bg-[#8abf44]/10 text-[#6b9435] border border-[#8abf44]/30 px-2.5 py-1 rounded-lg text-[11px] font-bold"
+        >
           {{ promo }}
         </span>
         <span v-if="dealer.test_ride"
@@ -104,10 +107,20 @@
 </template>
 
 <script setup lang="ts">
-const props = defineProps<{
-  dealer: any
-  index: number
-}>()
+import { dealerTipoBadgeLabel } from '~/utils/dealerTipoLabel'
+
+const props = withDefaults(
+  defineProps<{
+    dealer: any
+    index: number
+    marcaMoto?: string | null
+  }>(),
+  { marcaMoto: '' }
+)
+
+const badgeTipoLabel = computed(() =>
+  dealerTipoBadgeLabel(props.dealer?.tipo, props.marcaMoto)
+)
 
 const emit = defineEmits<{
   (e: 'update', payload: { id: string; actions: string[]; messaggio: string }): void
@@ -117,14 +130,14 @@ const emit = defineEmits<{
 const selectedActions = ref<string[]>(['preventivo'])
 const messaggio = ref('')
 
+const { getInclusiNelPrezzo, parsePromozioniToLabels } = useInclusiNelPrezzo()
+const inclusiList = ref<{ id: string; chiave: string; label: string; ordine?: number }[]>([])
+onMounted(async () => {
+  inclusiList.value = await getInclusiNelPrezzo()
+})
+
 const promozioniList = computed<string[]>(() => {
-  const p = props.dealer.promozioni
-  if (!p) return []
-  if (Array.isArray(p)) return p.filter(Boolean)
-  if (typeof p === 'string') {
-    try { return JSON.parse(p) } catch { return p ? [p] : [] }
-  }
-  return []
+  return parsePromozioniToLabels(props.dealer.promozioni, inclusiList.value)
 })
 
 function toggleAction(key: string) {

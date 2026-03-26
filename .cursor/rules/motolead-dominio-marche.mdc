@@ -1,0 +1,24 @@
+---
+description: Modello dominio Marca → Moto → Concessionari (Supabase)
+alwaysApply: true
+---
+
+## Regola base del progetto (Motolead)
+
+1. **La marca parte dalla tabella `marche`**  
+   La marca è creata e mantenuta **solo in database** sulla tabella `marche`. È il **riferimento univoco** del marchio in tutto il sistema.
+
+2. **Da lì si collegano moto e concessionari**  
+   - Le **moto** si riferiscono a quella marca (relazione con `marche`).  
+   - I **concessionari** si **collegano sempre alla marca** (es. tramite `marche_ufficiali`, `marche_selezionate`, `marche_config` / ruoli per marca — vedi colonne reali in `schema_dbase_motolead.txt`).
+
+3. **Effetto su catalogo e offerte**  
+   Un concessionario collegato a una marca è il perimetro da cui derivano le **offerte** sulle **moto di quella marca**: in pratica il sistema usa i concessionari legati alla marca per arricchire liste, card e confronti.
+
+4. **Filtri geografici (province, città, ecc.)**  
+   Province, città e altri filtri geo **non sono “liberi”**: si ricavano dai **concessionari collegati** (e loro sedi) coerenti con la marca / la selezione corrente.
+
+5. **Schema dettagliato**  
+   Per nomi colonne e relazioni esatte tra tabelle, usare **`schema_dbase_motolead.txt`** nella root del repo.
+
+Quando si aggiungono feature (wizard, API, admin), **non invertire la gerarchia**: prima `marche`, poi collegamenti moto e concessionari, poi filtri dai concessionari.

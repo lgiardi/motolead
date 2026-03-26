@@ -40,7 +40,7 @@ export default defineNuxtConfig({
       watch: {
         usePolling: false,
         ignored: [
-          '**/downloaded-images/**',
+          '**/delete/**',
           '**/data/**',
           '**/docs/**',
           '**/migrations/**',
